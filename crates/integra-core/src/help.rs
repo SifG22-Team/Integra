@@ -276,6 +276,8 @@ pub const ENTRIES: &[HelpEntry] = &[
     h("first", "", "Listas", "first(lista)", "Primer elemento.", "first([a, b, c])"),
     h("last", "", "Listas", "last(lista)", "Último elemento.", "last([a, b, c])"),
     h("append", "", "Listas", "append(l1, l2)", "Une listas.", "append([1, 2], [3])"),
+    h("cons", "", "Listas", "cons(elemento, lista)", "Añade un elemento al principio.", "cons(1, [2, 3])"),
+    h("endcons", "", "Listas", "endcons(elemento, lista)", "Añade un elemento al final.", "endcons(4, [2, 3])"),
     h("sort", "ordenar", "Listas", "sort(lista)", "Ordena.", "sort([3, 1, 2])"),
     h("reverse", "", "Listas", "reverse(lista)", "Da la vuelta.", "reverse([1, 2, 3])"),
     h("map", "", "Listas", "map(f, lista)", "Aplica una función a cada elemento.", "map(sqrt, [1, 4, 9])"),

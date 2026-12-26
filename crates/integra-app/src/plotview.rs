@@ -1183,7 +1183,11 @@ fn paint_2d(painter: &egui::Painter, rect: Rect, area: Rect, spec: &PlotSpec, vi
                         for p in pts {
                             let r = if *joined { 4.0 } else { wide(8.0) / 2.0 };
                             clip.circle_filled(p, r, color);
-                            clip.circle_stroke(p, r, Stroke::new(1.0_f32, pal.plot_bg));
+                            // El borde separa los puntos que se tocan; en los pequeños los taparía.
+                            let edge = point_edge(r);
+                            if edge > 0.0 {
+                                clip.circle_stroke(p, r, Stroke::new(edge, pal.plot_bg));
+                            }
                         }
                     }
                 }
@@ -1420,6 +1424,12 @@ pub fn controls(ui: &mut egui::Ui, view: &mut PlotView, pal: &Palette) {
         ui.add_space(4.0);
         ui.label(egui::RichText::new("Arrastra para moverla · Ctrl + rueda para acercar").size(11.0).weak());
     });
+}
+
+/// Grosor del borde de un punto de radio `r`: 1 en los normales y nada en los de menos de
+/// 1,5, que desaparecían debajo de él.
+fn point_edge(r: f32) -> f32 {
+    ((r - 1.5) / 1.5).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ Escribes la cuenta, pulsas Mayús + Intro y el resultado sale como en un libro.
 ![x64 y ARM64](https://img.shields.io/badge/x64%20%C2%B7%20ARM64-instalador%20o%20portable-555)
 [![Código abierto, GPL-3.0](https://img.shields.io/badge/c%C3%B3digo%20abierto-GPL--3.0-2ea44f)](LICENSE)
 
-[**Descargar**](#descargar) · [Novedades de la 0.4.0](#novedades-de-la-040) · [Qué hace](#qué-hace) · [Ingeniería y matemáticas](#para-ingeniería-y-para-matemáticas) · [Cifras](#en-cifras) · [Código](#código-abierto)
+[**Descargar**](#descargar) · [Novedades de la 0.4](#novedades-de-la-040) · [Qué hace](#qué-hace) · [Ingeniería y matemáticas](#para-ingeniería-y-para-matemáticas) · [Cifras](#en-cifras) · [Código](#código-abierto)
 
 <img src="docs/img/cuaderno.png" width="900" alt="Un cuaderno de Integra con derivadas, integrales, un límite y una serie">
 
@@ -72,6 +72,17 @@ zeta(-1)                                           →  −1/12
 ```
 
 ## Novedades de la 0.4.0
+
+> **0.4.1** (26-12-2026): arreglos. **Las tablas y las sumas con condiciones podían dar un
+> resultado falso sin avisar**: `sum(if mod(k, 2) = 0 then k else -k, k, 1, 4)` daba −10 y es 2.
+> Pasaba en `makelist`, `sum` y `product` cuando el cuerpo llevaba `if` con una igualdad, `gcd`,
+> `length`, `coeff`, elementos de una lista y parecidos. Ahora se calcula cada término, y si la
+> suma no tiene fórmula, se queda sin hacer. Si usaste algo así en la 0.4.0 o antes, repite la cuenta.
+> También `rest(lista, n)` quita ya los `n` primeros (antes, siempre uno). Además: recorrer
+> listas de miles de datos es mucho más rápido, `cabs` no pierde cifras con polinomios de grado
+> alto, `at(taylor(…), x = 1)` da el valor, funciones nuevas `cons` y `endcons`, los puntos
+> pequeños de las gráficas se ven bien y el panel de variables enseña las funciones como las
+> escribiste.
 
 <p align="center"><img src="docs/img/galeria-0.4.png" width="100%" alt="Imagen de un agujero negro con su disco, un nudo en 3D, el giroide, rayos de luz sobre el espacio curvado, una función compleja en colores, la superficie de Clebsch y dos ondas que se cruzan, todo dibujado con Integra"></p>
 
@@ -214,7 +225,7 @@ buscar a mano en *Ayuda → Buscar actualizaciones*.
 - Vista previa de la fórmula mientras escribes y autocompletado que explica cada función.
 - Errores en español: «falta cerrar con «)»», «¿Querías decir integrate?».
 - Asistentes que piden los datos y enseñan la fórmula antes de calcular; referencia con
-  295 funciones y su ejemplo (F1).
+  297 funciones y su ejemplo (F1).
 - Tema claro u oscuro, buscar y reemplazar, deshacer y guardado automático.
 
 </td>
@@ -290,7 +301,7 @@ respuesta se comprueba con números, sin fiarse de ninguno de los dos programas.
 
 Para leerlo bien:
 
-- **La 0.4.0 sigue en 119 de 119**, sin ninguna respuesta incorrecta (se repite la prueba en
+- **La 0.4.1 sigue en 119 de 119**, sin ninguna respuesta incorrecta (se repite la prueba en
   cada versión).
 - **El 100 % no salió a la primera.** En la primera pasada (versión 0.1.0) Integra resolvió 113
   de 119, sin ninguna respuesta incorrecta: seis las devolvía sin hacer. La 0.1.1 añade al
@@ -305,7 +316,7 @@ Los 119 problemas, resueltos uno a uno y explicados, están en
 **[Los-119-problemas-de-Integra.pdf](https://github.com/SifG22-Team/Integra/releases/latest/download/Los-119-problemas-de-Integra.pdf)**
 (un PDF hecho con el propio Integra).
 
-Cada versión pasa además **194 tests automáticos** (entre ellos, pruebas de propiedades que
+Cada versión pasa además **204 tests automáticos** (entre ellos, pruebas de propiedades que
 comprueban con números, en expresiones al azar, que simplificar no cambia el valor y que cada
 primitiva se deriva en su función) y **200 comprobaciones de interfaz** que escriben y pulsan
 como una persona.

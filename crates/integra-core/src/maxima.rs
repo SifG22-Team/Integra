@@ -172,6 +172,24 @@ pub fn to_maxima(e: &Expr) -> String {
     mx(e, 0)
 }
 
+thread_local! {
+    /// Nombres tal como se escribieron (`plot`, `pi`) y no los de Maxima (`wxplot2d`, `%pi`).
+    static OWN_NAMES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// La expresión como la escribió la persona, para enseñarla en el programa: el cuerpo de una
+/// función en el panel de variables, por ejemplo.
+pub fn as_written(e: &Expr) -> String {
+    OWN_NAMES.with(|o| o.set(true));
+    let s = mx(e, 0);
+    OWN_NAMES.with(|o| o.set(false));
+    s
+}
+
+fn own_names() -> bool {
+    OWN_NAMES.with(|o| o.get())
+}
+
 fn prec(e: &Expr) -> u8 {
     match e {
         Expr::Fun(n, _) if n == "assign" || n == ":=" || n == "define" => 0,
@@ -200,6 +218,7 @@ fn wrap(e: &Expr, min: u8) -> String {
 
 fn mx_name(s: &str) -> String {
     match s {
+        _ if own_names() => s.into(),
         "pi" => "%pi".into(),
         "e" => "%e".into(),
         "i" => "%i".into(),
@@ -211,6 +230,9 @@ fn mx_name(s: &str) -> String {
 }
 
 fn fun_name(n: &str) -> String {
+    if own_names() {
+        return n.into();
+    }
     let c = command_alias(canonical_name(n));
     match c {
         "plot" => "wxplot2d".into(),
@@ -333,6 +355,7 @@ fn mx(e: &Expr, _ctx: u8) -> String {
                 s.push_str(&format!(" do {}", mx(&a[5], 0)));
                 s
             }
+            _ if own_names() && matches!(name.as_str(), "plot" | "parametric" | "implicit") => format!("{name}({})", list(a)),
             ("plot", 4) if matches!(a[1], Expr::Sym(_)) => format!("wxplot2d({}, [{}, {}, {}])", mx(&a[0], 0), mx(&a[1], 0), mx(&a[2], 0), mx(&a[3], 0)),
             ("plot", 1) => format!("wxplot2d({}, [x, -10, 10])", mx(&a[0], 0)),
             ("parametric", 5) => format!("wxplot2d([parametric, {}, {}, [{}, {}, {}]])", mx(&a[0], 0), mx(&a[1], 0), mx(&a[2], 0), mx(&a[3], 0), mx(&a[4], 0)),

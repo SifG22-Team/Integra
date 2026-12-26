@@ -187,7 +187,7 @@ impl Defs {
     pub fn of(s: &Session) -> Defs {
         Defs {
             vars: s.vars.iter().map(|(n, v)| (n.clone(), text::linear(v).chars().take(120).collect())).collect(),
-            funcs: s.funcs.iter().map(|(n, p, b)| (n.clone(), p.clone(), maxima::to_maxima(b).replace('\n', " ").chars().take(120).collect())).collect(),
+            funcs: s.funcs.iter().map(|(n, p, b)| (n.clone(), p.clone(), maxima::as_written(b).replace('\n', " ").chars().take(120).collect())).collect(),
             results: s.history.len(),
             last: s.history.last().filter(|e| !e.symbols().is_empty() && !matches!(e, Expr::Plot(_) | Expr::List(_) | Expr::Str(_))).map(text::linear).filter(|s| s.chars().count() <= 80),
         }

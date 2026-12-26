@@ -72,6 +72,12 @@ pub struct Session {
     pub time_limit: Option<Duration>,
 }
 
+/// Órdenes que no salen en la ayuda por su nombre: no son funciones sin definir.
+const UNLISTED: &[&str] = &[
+    ":=", "algsys", "allroots", "apply", "assign", "assign_index", "batchload", "concat", "disp", "display", "equal", "ev", "evenp", "for_in", "index", "inpart", "lambda", "lmax", "lmin", "load", "loop",
+    "lopow", "matpow", "notequal", "oddp", "part", "print", "quad_qag", "quad_qags", "quotient", "realroots", "remainder", "rest", "return", "romberg", "sconcat", "set", "sublist",
+];
+
 /// Señales internas de control (no son errores para quien usa el programa).
 const BREAK: &str = "§break";
 const RETURN: &str = "§return";
@@ -749,10 +755,6 @@ impl Session {
                 let idx = self.ev_all(raw)?;
                 let v = self.ev(&args[2])?;
                 let v = if self.numer_on() { apply_numer(&v) } else { v };
-                let Some(current) = self.var(&n).cloned() else {
-                    self.set_array(&n, idx, v.clone());
-                    return Ok(v);
-                };
                 let at = |i: &Expr, len: usize| -> Result<usize, String> {
                     let k = i.as_i64().ok_or("El índice tiene que ser un número entero.")?;
                     if k < 1 || k as usize > len {
@@ -760,29 +762,30 @@ impl Session {
                     }
                     Ok(k as usize - 1)
                 };
-                let changed = match (current, idx.as_slice()) {
-                    (Expr::List(mut l), [i]) => {
+                // Se cambia donde está, sin copiar la lista entera.
+                let Some((_, current)) = self.vars.iter_mut().find(|(m, _)| *m == n) else {
+                    self.set_array(&n, idx, v.clone());
+                    return Ok(v);
+                };
+                match (current, idx.as_slice()) {
+                    (Expr::List(l), [i]) => {
                         let k = at(i, l.len())?;
                         l[k] = v.clone();
-                        Expr::List(l)
                     }
-                    (Expr::Matrix(mut m), [i, j]) => {
+                    (Expr::Matrix(m), [i, j]) => {
                         let r = at(i, m.len())?;
                         let c = at(j, m[r].len())?;
                         m[r][c] = v.clone();
-                        Expr::Matrix(m)
                     }
-                    (Expr::Matrix(mut m), [i]) => {
+                    (Expr::Matrix(m), [i]) => {
                         let r = at(i, m.len())?;
                         match &v {
                             Expr::List(row) if row.len() == m[r].len() => m[r] = row.clone(),
                             _ => return Err(format!("La fila nueva tiene que ser una lista de {} elementos.", m[r].len())),
                         }
-                        Expr::Matrix(m)
                     }
                     _ => return Err("Solo se puede cambiar un elemento de una lista (l[i]: valor) o de una matriz (A[i, j]: valor).".into()),
-                };
-                self.set_var(&n, changed);
+                }
                 return Ok(v);
             }
             ":=" | "define" => {
@@ -1131,6 +1134,9 @@ impl Session {
             }
             _ => {}
         }
+        if let Some(r) = self.peek_list(name, args) {
+            return r;
+        }
         let a = self.ev_all(args)?;
         if let Some((params, body)) = self.function(name) {
             return self.apply_user(&params, &body, a, name);
@@ -1147,6 +1153,34 @@ impl Session {
             }
         }
         self.builtin(name, a)
+    }
+
+    /// datos[k], length(datos), first(datos) y last(datos) con `datos` una variable: se mira la
+    /// lista donde está, sin copiarla entera (un bucle por 5000 datos tardaba 12 segundos).
+    fn peek_list(&mut self, name: &str, args: &[Expr]) -> Option<R> {
+        let Some(Expr::Sym(s)) = args.first() else { return None };
+        let wanted = match name {
+            "index" => args.len() >= 2,
+            "length" | "first" | "last" => args.len() == 1,
+            _ => false,
+        };
+        if !wanted || !matches!(self.var(s), Some(Expr::List(_) | Expr::Matrix(_))) || self.function(name).is_some() {
+            return None;
+        }
+        let idx = match self.ev_all(&args[1..]) {
+            Ok(v) => v,
+            Err(e) => return Some(Err(e)),
+        };
+        // (los corchetes pueden llevar dentro algo que cambie la variable: se mira otra vez)
+        let v = self.var(s)?;
+        Some(match (name, v) {
+            ("index", v) => index(v, &idx).map(|x| unfactor(&x)),
+            ("length", Expr::List(l)) => Ok(Expr::int(l.len() as i64)),
+            ("length", Expr::Matrix(m)) => Ok(Expr::int(m.len() as i64)),
+            ("first", Expr::List(l)) if !l.is_empty() => Ok(unfactor(&l[0])),
+            ("last", Expr::List(l)) if !l.is_empty() => Ok(unfactor(&l[l.len() - 1])),
+            _ => return None,
+        })
     }
 
     fn apply_lambda(&mut self, la: &[Expr], args: Vec<Expr>) -> R {
@@ -1628,9 +1662,32 @@ impl Session {
                 match name {
                     "first" => v.first().cloned().ok_or_else(|| "La lista está vacía.".into()),
                     "last" => v.last().cloned().ok_or_else(|| "La lista está vacía.".into()),
-                    "rest" => Ok(Expr::List(v.into_iter().skip(1).collect())),
+                    "rest" => {
+                        // rest(l, 2) quita los dos primeros; rest(l, -2), los dos últimos.
+                        let n = match a.get(1) {
+                            Some(n) => n.as_i64().ok_or("rest(lista, n): n tiene que ser un número entero.")?,
+                            None => 1,
+                        };
+                        let (len, cut) = (v.len(), n.unsigned_abs() as usize);
+                        if cut > len {
+                            return Err(format!("rest(lista, {n}): la lista solo tiene {len} elementos."));
+                        }
+                        Ok(Expr::List(if n < 0 { v[..len - cut].to_vec() } else { v[cut..].to_vec() }))
+                    }
                     _ => Ok(Expr::List(v.into_iter().rev().collect())),
                 }
+            }
+            "cons" | "endcons" => {
+                if a.len() != 2 {
+                    return Err(format!("Uso: {name}(elemento, lista)."));
+                }
+                let Expr::List(mut v) = arg(1) else { return Err(format!("{name}(elemento, lista): el segundo tiene que ser una lista.")) };
+                if name == "cons" {
+                    v.insert(0, arg(0));
+                } else {
+                    v.push(arg(0));
+                }
+                Ok(Expr::List(v))
             }
             "append" => {
                 let mut out = Vec::new();
@@ -2978,8 +3035,7 @@ impl Session {
             "conjugate" => Ok(simplify(&arg(0).replace(&Expr::sym("i"), &neg(Expr::sym("i"))))),
             // |z| con la i es el módulo (abs(3 + 4i) = 5); sin ella, lo simplifica `func`.
             "cabs" | "abs" if name == "cabs" || (a.len() == 1 && !a[0].free_of_sym("i")) => {
-                let (re, im) = re_im(&arg(0));
-                Ok(ratsimp_if_smaller(&simplify::sqrt(add(vec![pow(re, Expr::int(2)), pow(im, Expr::int(2))]))))
+                Ok(modulus(&arg(0)))
             }
             "carg" => {
                 let (re, im) = re_im(&arg(0));
@@ -3203,21 +3259,26 @@ impl Session {
         let user_k = sym_name(&args[1], "El índice")?;
         let lo = self.ev(&args[2])?;
         let hi = self.ev(&args[3])?;
-        let (raw, k) = index_placeholder(&args[0], &user_k);
-        let once = self.with_unbound(&k, |s| s.ev(&raw));
+        let (raw, k) = index_placeholder(&self.inline_index(&args[0], &user_k), &user_k);
+        let short = match (lo.as_i64(), hi.as_i64()) {
+            (Some(a), Some(b)) if b - a <= 100_000 => Some((a, b)),
+            _ => None,
+        };
+        // Con el índice en letra se busca una fórmula cerrada, si la letra no engaña (un
+        // «if k = 1» ya habría contestado que no). Si engaña, término a término.
+        let sound = !self.used_inside_functions(&raw, &user_k) && self.letter_sound(&raw, std::slice::from_ref(&k), short.map_or(i64::MAX, |(a, b)| b - a + 1), &mut Vec::new());
+        let once = if sound || short.is_none() { self.with_unbound(&k, |s| s.ev(&raw)) } else { Err(String::new()) };
         if once.as_ref().err().is_some_and(|e| is_control(e)) {
             return once;
         }
         // Con el índice en letra no siempre sale: sum(L[k], k, 1, 3) da error, y una función
         // recursiva se queda a medias (el «if» no se decide y quedan llamadas sin hacer). Con
         // límites enteros se calcula entonces término a término.
-        let unfinished = once.as_ref().map_or(true, |b| self.calls_user_function(b));
+        let unfinished = !sound || once.as_ref().map_or(true, |b| self.calls_user_function(b));
         if unfinished {
-            if let (Some(a), Some(b)) = (lo.as_i64(), hi.as_i64()) {
-                if b - a <= 100_000 {
-                    let terms = self.per_index(&raw, &k, &(a..=b).map(Expr::int).collect::<Vec<_>>())?;
-                    return Ok(if name == "sum" { add(terms) } else { mul(terms) });
-                }
+            if let Some((a, b)) = short {
+                let terms = self.per_index(&raw, &k, &(a..=b).map(Expr::int).collect::<Vec<_>>())?;
+                return Ok(if name == "sum" { add(terms) } else { mul(terms) });
             }
         }
         // Si no: el error, o la suma sin hacer escrita con la función (no a medio desarrollar).
@@ -3226,6 +3287,14 @@ impl Session {
             Ok(b) => b,
             Err(e) => return Err(e),
         };
+        if !sound {
+            // Sin límites de verdad no se puede ir término a término: mejor sin hacer que mal.
+            let what = if name == "sum" { "esta suma" } else { "este producto" };
+            self.note = Some(format!("No he encontrado una forma cerrada para {what}."));
+            // (el cuerpo tal como se escribió: el calculado con la letra es justo el que engaña)
+            let body = raw.replace(&Expr::sym(&k), &Expr::sym(&user_k));
+            return Ok(Expr::fun(name, vec![body, Expr::sym(&user_k), lo, hi]));
+        }
         if name == "sum" {
             return Ok(match calculus::sum(&body, &k, &lo, &hi) {
                 Some(v) => v,
@@ -3266,37 +3335,144 @@ impl Session {
         })
     }
 
-    /// El cuerpo de una suma o tabla para cada valor del índice. Primero de una vez, con el
-    /// índice sin valor, y sustituyendo después (rápido); si así no se puede (`L[k]`: no se
-    /// puede tomar el elemento k de una lista sin saber k), cuerpo a cuerpo con el índice
-    /// valiendo cada número, como hace Maxima.
+    /// El cuerpo de una suma o tabla para cada valor del índice, uno a uno, como hace Maxima.
+    /// (Hasta la 0.4.0 se calculaba una vez con el índice en letra y se sustituía después:
+    /// más corto, pero `if mod(k, 2) = 0`, `length(k)`, `rhs(k)`, `gcd(k, 6)`… ya habían
+    /// contestado para la letra, y salían valores falsos sin avisar.)
     fn per_index(&mut self, raw: &Expr, k: &str, values: &[Expr]) -> Result<Vec<Expr>, String> {
-        let printed = self.printed.len();
-        let note = self.note.clone();
-        // Con random dentro, cada elemento se calcula por separado (si no, saldría el mismo
-        // número al azar en todos).
-        let once = if contains_fun(raw, &["random", "aleatorio"]) { Err(String::new()) } else { self.with_unbound(k, |s| s.ev(raw)) };
-        // Si con el índice en letra queda una suma, un límite o una integral sin hacer
-        // (sum(1/k^2, k, 1, m) con m sin valor), o una función recursiva a medias (el «if» no
-        // se decide y quedan llamadas sin hacer), con cada número sí puede salir.
-        let once = match once {
-            // (una gráfica guarda expresiones por dentro: se hace para cada valor del índice)
-            Ok(body) if has_plot(&body) || contains_fun(&body, &["sum", "product", "limit", "integrate"]) || self.calls_user_function(&body) => {
-                // El aviso de que no salió con la letra ya no viene a cuento.
-                self.note = note;
-                Err(String::new())
+        let user_k = k.trim_start_matches('§').to_string();
+        let mut names = vec![k.to_string()];
+        if self.used_inside_functions(raw, &user_k) {
+            names.push(user_k);
+        }
+        let binds = names.iter().map(|n| (n.clone(), Expr::sym(n))).collect();
+        let ke = Expr::sym(k);
+        self.with_bindings(binds, |s| {
+            let mut out = Vec::with_capacity(values.len());
+            for v in values {
+                for n in &names {
+                    s.set_var(n, v.clone());
+                }
+                // diff(f, v) con v en [x, y]: la letra va en el sitio de la variable, que no se evalúa.
+                let r = if matches!(v, Expr::Sym(_)) { s.ev(&raw.replace(&ke, v))? } else { s.ev(raw)? };
+                // Lo que no se evalúa ('f(k), el cuerpo de una lambda) también lleva el índice.
+                out.push(if r.free_of_sym(k) { r } else { simplify::subst(&r, &ke, v) });
             }
-            other => other,
-        };
-        match once {
-            Ok(body) => {
-                let ke = Expr::sym(k);
-                Ok(values.iter().map(|v| simplify::subst(&body, &ke, v)).collect())
+            Ok(out)
+        })
+    }
+
+    /// ¿Alguna función de las que se llaman en `raw` usa `k` sin que sea suya? f(n) := 1/k^n
+    /// dentro de sum(f(2), k, 1, 3) ve el valor del índice (enlace dinámico).
+    fn used_inside_functions(&self, raw: &Expr, k: &str) -> bool {
+        if is_constant_name(k) || !self.funcs.iter().any(|(_, p, b)| !p.iter().any(|x| x == k) && uses_outer(b, k)) {
+            return false;
+        }
+        let mut seen: Vec<&str> = Vec::new();
+        let mut todo = vec![raw];
+        while let Some(e) = todo.pop() {
+            // (los nombres sueltos también: map(f, lista))
+            if let Expr::Fun(n, _) | Expr::Sym(n) = e {
+                if let Some((m, p, b)) = self.funcs.iter().find(|(m, _, _)| m == n) {
+                    if !seen.contains(&m.as_str()) {
+                        if !p.iter().any(|x| x == k) && uses_outer(b, k) {
+                            return true;
+                        }
+                        seen.push(m);
+                        todo.push(b);
+                    }
+                }
             }
-            Err(e) if is_control(&e) => Err(e),
-            Err(_) => {
-                self.printed.truncate(printed);
-                values.iter().map(|v| self.with_bindings(vec![(k.to_string(), v.clone())], |s| s.ev(raw))).collect()
+            todo.extend(e.operands());
+        }
+        false
+    }
+
+    /// p: k^2$ makelist(p, k, 1, 3): el índice también está dentro de lo que vale `p`.
+    fn inline_index(&self, body: &Expr, k: &str) -> Expr {
+        if is_constant_name(k) || contains_fun(body, &["assign", "assign_index", "quote"]) {
+            return body.clone();
+        }
+        body.symbols().into_iter().filter(|s| s != k).fold(body.clone(), |out, s| match self.var(&s) {
+            Some(v) if !v.free_of_sym(k) => out.replace(&Expr::sym(&s), &unfactor(v)),
+            _ => out,
+        })
+    }
+
+    /// ¿Vale calcular `e` con las letras `ks` sin valor y poner el número después? Sí con las
+    /// cuentas y las funciones que se quedan en letra; no con lo que contesta ya para la letra
+    /// (una igualdad en un «if», `gcd`, `coeff`, `length`…). Con pocos `terms`, además, nada de
+    /// derivadas ni integrales: ∫ x·cos(kx) dx en letra no sirve para k = 0. Y si no son
+    /// infinitos (`i64::MAX`), tampoco `float` ni las partes de un complejo, que con el número
+    /// salen más sencillas.
+    fn letter_sound(&self, e: &Expr, ks: &[String], terms: i64, seen: &mut Vec<String>) -> bool {
+        let touched = |x: &Expr| ks.iter().any(|k| !x.free_of_sym(k));
+        match e {
+            Expr::Num(_) | Expr::Sym(_) | Expr::Str(_) | Expr::Bool(_) | Expr::Plot(_) => true,
+            Expr::Add(v) | Expr::Mul(v) | Expr::List(v) => v.iter().all(|x| self.letter_sound(x, ks, terms, seen)),
+            Expr::Matrix(m) => m.iter().flatten().all(|x| self.letter_sound(x, ks, terms, seen)),
+            Expr::Pow(a, b) => self.letter_sound(a, ks, terms, seen) && self.letter_sound(b, ks, terms, seen),
+            Expr::Rel(_, a, b) => self.letter_sound(a, ks, terms, seen) && self.letter_sound(b, ks, terms, seen),
+            Expr::Fun(name, args) => {
+                if let Some((params, body)) = self.function(name) {
+                    if !args.iter().all(|x| self.letter_sound(x, ks, terms, seen)) {
+                        return false;
+                    }
+                    if seen.contains(name) {
+                        return !args.iter().any(touched);
+                    }
+                    let inner: Vec<String> = params.iter().zip(args).filter(|(_, x)| touched(x)).map(|(p, _)| p.clone()).collect();
+                    seen.push(name.clone());
+                    let ok = self.letter_sound(&body, &inner, terms, seen);
+                    seen.pop();
+                    return ok;
+                }
+                let n = command_alias(canonical_name(name));
+                if n == "random" {
+                    return false;
+                }
+                if n == "block" || n == "progn" {
+                    // Las variables de dentro que reciben algo con el índice cuentan como índice.
+                    let mut ks = ks.to_vec();
+                    let steps = args.iter().flat_map(|a| match a {
+                        Expr::List(l) if n == "block" => l.clone(),
+                        other => vec![other.clone()],
+                    });
+                    for st in steps {
+                        let (target, value) = match &st {
+                            Expr::Fun(f, a) if f == "assign" && a.len() == 2 => (a[0].clone(), a[1].clone()),
+                            _ => (Expr::int(0), st.clone()),
+                        };
+                        if !self.letter_sound(&value, &ks, terms, seen) {
+                            return false;
+                        }
+                        if let Expr::Sym(s) = target {
+                            if ks.iter().any(|k| !value.free_of_sym(k)) {
+                                ks.push(s);
+                            }
+                        }
+                    }
+                    return true;
+                }
+                if !args.iter().all(|x| self.letter_sound(x, ks, terms, seen)) {
+                    return false;
+                }
+                if !args.iter().any(touched) {
+                    return true;
+                }
+                let only_first = |from: usize| !args.iter().skip(from).any(touched);
+                match n {
+                    "gcd" | "lcm" => false,
+                    "if" => !decides_equality(&args[0], ks),
+                    "and" | "or" | "not" | "dot" | "quote" => true,
+                    "diff" | "taylor" => terms > 200 && only_first(1),
+                    "integrate" | "limit" | "sum" | "product" => terms > 200 && !args.get(1).is_some_and(touched),
+                    "expand" | "ratsimp" | "simplify" | "factor" | "together" | "radcan" | "trigsimp" | "trigexpand" | "trigreduce" | "exp" | "sqrt" | "matrix" | "transpose" => true,
+                    "float" | "bfloat" | "rectform" | "polarform" | "realpart" | "imagpart" | "conjugate" | "cabs" | "carg" => terms == i64::MAX,
+                    // a[k] y g(k) sin definir se quedan como están.
+                    "index" => matches!(&args[0], Expr::Sym(s) if self.var(s).is_none() && !self.arrays.iter().any(|(n, _)| n == s)),
+                    _ => is_math_function(n) || (!n.starts_with('§') && !UNLISTED.contains(&n) && crate::help::find(n).is_none() && !avanzado::NAMES.contains(&n) && self.var(name).is_none()),
+                }
             }
         }
     }
@@ -3332,7 +3508,7 @@ impl Session {
                 if st <= 0.0 || (b - a) / st > 100_000.0 {
                     return Err("La lista tendría demasiados elementos (o el paso no es positivo).".into());
                 }
-                let (raw, k) = index_placeholder(&args[0], &k);
+                let (raw, k) = index_placeholder(&self.inline_index(&args[0], &k), &k);
                 let mut values = Vec::new();
                 let mut i = 0;
                 loop {
@@ -3349,7 +3525,7 @@ impl Session {
             3 => {
                 let k = sym_name(&args[1], "El índice")?;
                 let Expr::List(vals) = self.ev(&args[2])? else { return Err("makelist(expr, k, lista): el tercero tiene que ser una lista.".into()) };
-                let (raw, k) = index_placeholder(&args[0], &k);
+                let (raw, k) = index_placeholder(&self.inline_index(&args[0], &k), &k);
                 Ok(Expr::List(self.per_index(&raw, &k, &vals)?))
             }
             _ => Err("Uso: makelist(expr, k, desde, hasta) o makelist(expr, k, lista).".into()),
@@ -3392,7 +3568,7 @@ impl Session {
                     }
                     pairs.extend(collect_eqs(x));
                 }
-                let mut r = a[0].clone();
+                let mut r = open_series(&a[0], &pairs);
                 for (from, to) in pairs {
                     r = r.replace(&from, &to);
                 }
@@ -3415,7 +3591,7 @@ impl Session {
             return Err("Indica qué sustituir con una ecuación, por ejemplo x = 2.".into());
         }
         // Sustitución simultánea.
-        let mut r = target;
+        let mut r = open_series(&target, &pairs);
         for (i, (from, _)) in pairs.iter().enumerate() {
             r = r.replace(from, &Expr::sym(&format!("§s{i}")));
         }
@@ -4445,16 +4621,56 @@ impl Session {
 }
 
 /// Errores que no son fallos sino control (break, return) o que hay que respetar (parar).
-fn is_control(e: &str) -> bool {
-    e.starts_with('§') || e.starts_with("Cálculo parado") || e.starts_with("El cálculo tarda demasiado")
+/// Letras que son números fijos: como índice van con nombre interno y no se buscan en otro sitio.
+fn is_constant_name(k: &str) -> bool {
+    matches!(k, "i" | "e" | "pi" | "inf" | "minf" | "und" | "phi" | "gamma_euler" | "catalan")
 }
 
-fn has_plot(e: &Expr) -> bool {
+/// Al dar valor a la variable de un desarrollo de Taylor, queda el polinomio: at(taylor(sin(x),
+/// x, 0, 3), x = 1) es 5/6. (Si se da valor a otra letra, sigue siendo un desarrollo.)
+fn open_series(e: &Expr, pairs: &[(Expr, Expr)]) -> Expr {
     match e {
-        Expr::Plot(_) => true,
-        Expr::List(v) => v.iter().any(has_plot),
-        _ => false,
+        Expr::Fun(f, a) if f == "series" && a.len() >= 2 && pairs.iter().any(|(from, _)| *from == a[1]) => a[0].clone(),
+        _ => e.map(|x| open_series(x, pairs)),
     }
+}
+
+/// ¿Usa `e` una `k` de fuera? La de sum(1/k, k, 1, n), la de un bucle o una local, no lo son.
+fn uses_outer(e: &Expr, k: &str) -> bool {
+    match e {
+        Expr::Sym(s) => s == k,
+        Expr::Fun(n, a) => {
+            let own = |i: usize| a.get(i).is_some_and(|x| x.is_sym(k));
+            let any = |xs: &[Expr]| xs.iter().any(|x| uses_outer(x, k));
+            match command_alias(canonical_name(n)) {
+                "sum" | "product" | "makelist" | "integrate" | "limit" | "romberg" | "quad_qags" | "find_root" | "plot" if own(1) => any(&a[2..]),
+                "loop" if a.len() == 6 && own(0) => any(&a[1..2]),
+                "for_in" if a.len() == 3 && own(0) => uses_outer(&a[1], k),
+                "lambda" | "block" if matches!(a.first(), Some(Expr::List(l)) if l.iter().any(|x| x.is_sym(k) || matches!(x, Expr::Fun(f, v) if f == "assign" && v.first().is_some_and(|s| s.is_sym(k))))) => false,
+                _ => any(a),
+            }
+        }
+        _ => e.operands().into_iter().any(|x| uses_outer(x, k)),
+    }
+}
+
+/// ¿Lleva mod, floor… de algo con letras? Su valor sale de los números, no de cómo se escribe.
+fn steps_on_letters(e: &Expr) -> bool {
+    matches!(e, Expr::Fun(n, a) if matches!(n.as_str(), "mod" | "floor" | "ceil" | "round" | "truncate") && a.iter().any(|x| numeric::approx(x).is_none() && !x.symbols().is_empty()))
+        || e.operands().into_iter().any(steps_on_letters)
+}
+
+/// ¿Decide la condición una igualdad (k = 1, mod(k, 2) # 0) con alguna de esas letras dentro?
+/// Con la letra sin valor «k = 1» es falso, y con k valiendo 1, no.
+fn decides_equality(c: &Expr, ks: &[String]) -> bool {
+    match c {
+        Expr::Rel(Rel::Eq | Rel::Ne, ..) => ks.iter().any(|k| !c.free_of_sym(k)),
+        _ => c.operands().into_iter().any(|x| decides_equality(x, ks)),
+    }
+}
+
+fn is_control(e: &str) -> bool {
+    e.starts_with('§') || e.starts_with("Cálculo parado") || e.starts_with("El cálculo tarda demasiado")
 }
 
 /// El cuerpo de una suma o tabla con el índice cambiado por un nombre interno (para que
@@ -4472,6 +4688,53 @@ fn index_placeholder(body: &Expr, k: &str) -> (Expr, String) {
     (calls(body, k).replace(&Expr::sym(k), &Expr::sym(&inner)), inner)
 }
 
+/// Desarrolla y recoge, salvo que crezca mucho: un polinomio de grado 64 desarrollado es
+/// enorme y, con decimales, sus términos se anulan entre sí y se pierden todas las cifras.
+fn tidy_part(e: Expr) -> Expr {
+    let plain = simplify(&e);
+    let size = plain.size();
+    if size > 600 {
+        return plain;
+    }
+    let full = ratsimp_if_smaller(&simplify(&expand(&e)));
+    if full.size() > 150 && full.size() > 2 * size {
+        plain
+    } else {
+        full
+    }
+}
+
+/// |z|: el de un producto, un cociente o una potencia sale de los de sus partes (sin
+/// desarrollarlos) y |e^w| = e^(Re w); lo demás, √(re² + im²).
+fn modulus(e: &Expr) -> Expr {
+    if e.free_of_sym("i") {
+        let (re, im) = re_im(e);
+        if !im.is_zero() {
+            return simplify::sqrt(add(vec![pow(re, Expr::int(2)), pow(im, Expr::int(2))]));
+        }
+        return simplify::sqrt(pow(re, Expr::int(2)));
+    }
+    match e {
+        Expr::Mul(v) => mul(v.iter().map(modulus).collect()),
+        Expr::Pow(b, w) if b.is_sym("e") => match parts(w) {
+            Some((re, _)) => simplify(&simplify::exp(re)),
+            None => by_parts(e),
+        },
+        Expr::Pow(b, n) if n.as_i64().is_some() => pow(modulus(b), (**n).clone()),
+        _ => by_parts(e),
+    }
+}
+
+fn by_parts(e: &Expr) -> Expr {
+    let (re, im) = re_im(e);
+    let r = simplify::sqrt(add(vec![pow(re, Expr::int(2)), pow(im, Expr::int(2))]));
+    if r.size() > 600 {
+        r
+    } else {
+        ratsimp_if_smaller(&r)
+    }
+}
+
 /// Parte real e imaginaria, con las letras reales: (1 + i)¹⁰, iⁱ, ln(−1), sen(1 + i)…
 fn parts(e: &Expr) -> Option<(Expr, Expr)> {
     let zero = || Expr::int(0);
@@ -4483,7 +4746,7 @@ fn parts(e: &Expr) -> Option<(Expr, Expr)> {
             return Some((e.clone(), zero()));
         }
     }
-    let tidy = |e: Expr| ratsimp_if_smaller(&simplify(&expand(&e)));
+    let tidy = tidy_part;
     let polar = |a: &Expr, b: &Expr| -> Option<(Expr, Expr)> {
         // ln|z| y arg z
         let m = simplify(&expand(&add(vec![pow(a.clone(), Expr::int(2)), pow(b.clone(), Expr::int(2))])));
@@ -5069,6 +5332,11 @@ impl Session {
             Expr::Fun(n, a) if n == "or" && a.len() == 2 => Some(self.truth_with_assumptions(&a[0])? || self.truth_with_assumptions(&a[1])?),
             Expr::Fun(n, a) if n == "not" && a.len() == 1 => Some(!self.truth_with_assumptions(&a[0])?),
             Expr::Rel(r, a, b) => {
+                // «mod(floor(x), 2) = 0» con x en letra no es falso: depende de x (una onda
+                // cuadrada dibujada así salía plana).
+                if matches!(r, Rel::Eq | Rel::Ne) && [a, b].iter().any(|u| steps_on_letters(u)) && !ratsimp(&sub((**a).clone(), (**b).clone())).is_zero() {
+                    return None;
+                }
                 if let Some(res) = truth(e) {
                     // Para Eq/Ne con letras sin valor, `truth` devuelve false para x = 0 si no son idénticos;
                     // si hay suposiciones, `x > 0` implica `x != 0`, pero si no sabemos nada de x, no forzamos.
@@ -5457,6 +5725,10 @@ pub fn trigexpand(e: &Expr) -> Expr {
 
 /// Parte real e imaginaria (expresiones con la i).
 pub fn re_im(e: &Expr) -> (Expr, Expr) {
+    // Lo muy largo, tal como sale: juntarlo para separarlo otra vez lo desarrollaría.
+    if let Some((re, im)) = parts(e).filter(|(re, im)| re.size() + im.size() > 300) {
+        return (re, im);
+    }
     let r = rectform(e);
     let i = Expr::sym("i");
     match poly::coeffs(&r, &i) {

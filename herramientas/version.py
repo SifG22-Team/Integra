@@ -10,18 +10,17 @@ actualización automática) y notas.md (el texto de la versión en GitHub).
 """
 import hashlib, json, os, re, shutil, sys
 
-v = "0.4.0"
+v = "0.4.1"
 # Primera línea de las notas de GitHub (lo de debajo, «Novedades», es `notes`).
-titular = "Integra %s: problemas de máster y doctorado, gráficas nuevas y código abierto." % v
-notes = """- **Código abierto**: Integra tiene ahora licencia GPL-3.0 y todo su código está en GitHub.
-- **Relatividad, geometría y mecánica**: Christoffel, Riemann, Ricci, Einstein, Kretschmann, geodésicas, curvatura de superficies, Euler-Lagrange, hamiltoniano y corchetes de Poisson.
-- **Ecuaciones**: sistemas de ecuaciones diferenciales, soluciones en serie, y las ecuaciones del calor, de ondas y de Laplace.
-- **Álgebra y sumas**: bases de Gröbner, eliminación de variables, forma de Jordan, Gosper y Zeilberger.
-- **Más integrales, límites y transformadas**, con funciones de Bessel y elípticas de Jacobi, transformada de Fourier y residuos en singularidades esenciales.
-- **Gráficas nuevas**: funciones complejas en colores, superficies implícitas en 3D, mapas de calor, varias figuras juntas y estilos con degradados y transparencias.
-- **PDF mejores**: el 3D sale liso y con luz.
-- **Más rápido con fórmulas enormes**, también cuando se usa `assume`.
-- **Arreglos**: `x(t)` ya no se lee como un producto, límites con exponenciales, residuos que daban 0 sin serlo y más."""
+titular = "Integra %s: arreglos importantes en sumas y tablas, y listas mucho más rápidas." % v
+notes = """- **Sumas y tablas con condiciones**: `makelist`, `sum` y `product` podían dar un resultado falso sin avisar si dentro había un `if` con una igualdad, `gcd`, `length`, `coeff`, elementos de una lista y parecidos. Por ejemplo, `sum(if mod(k, 2) = 0 then k else -k, k, 1, 4)` daba −10 y es 2. Ahora se calcula cada término. Si usaste algo así en una versión anterior, repite la cuenta.
+- **`rest(lista, n)`** quita los `n` primeros elementos (antes quitaba siempre uno), y `rest(lista, -n)`, los últimos.
+- **Listas grandes**: recorrer o cambiar miles de datos con `datos[k]` ya no copia la lista entera en cada paso.
+- **`cabs` de polinomios de grado alto**: ya no pierde cifras.
+- **Taylor**: `at(taylor(sin(x), x, 0, 3), x = 1)` da el valor del polinomio (antes daba error).
+- **Funciones nuevas**: `cons(x, lista)` y `endcons(x, lista)`, para añadir un elemento al principio o al final.
+- **Gráficas**: los puntos muy pequeños se ven bien.
+- **Panel de variables**: las funciones que dibujan salen como las escribiste."""
 
 
 def main():
