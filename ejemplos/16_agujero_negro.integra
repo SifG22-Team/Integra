@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "cells": [
+    {
+      "kind": "title",
+      "input": "La imagen de un agujero negro, a partir de las ecuaciones de Einstein"
+    },
+    {
+      "kind": "text",
+      "input": "En 1979 Jean-Pierre Luminet calculó el aspecto que tendría un agujero negro rodeado de un disco de gas caliente. En este cuaderno repetimos la cuenta **entera**: comprobamos que la métrica de Schwarzschild cumple las ecuaciones de Einstein, sacamos la ecuación de los rayos de luz, la resolvemos en exacto con las **funciones elípticas de Jacobi** y pintamos la imagen punto a punto. Usamos unidades con $G = 1$ y $c = 1$ y, en las figuras, masa $M = 1$."
+    },
+    {
+      "kind": "section",
+      "input": "1. La métrica de Schwarzschild cumple las ecuaciones de Einstein"
+    },
+    {
+      "kind": "text",
+      "input": "Es la geometría alrededor de una masa esférica. Fuera de la masa no hay materia, así que el tensor de Ricci tiene que ser nulo."
+    },
+    {
+      "kind": "math",
+      "input": "g: matrix([-(1 - 2*M/r), 0, 0, 0], [0, 1/(1 - 2*M/r), 0, 0], [0, 0, r^2, 0], [0, 0, 0, r^2*sin(theta)^2])$\ncoord: [t, r, theta, phi]$\nricci(g, coord)"
+    },
+    {
+      "kind": "text",
+      "input": "Que Ricci sea nulo no quiere decir que el espacio sea plano. El invariante de Kretschmann mide la curvatura: es finito en el horizonte, $r = 2*M$, y se hace infinito en $r = 0$, la singularidad."
+    },
+    {
+      "kind": "math",
+      "input": "K: kretschmann(g, coord)\nsubst(r = 2*M, K)\nlimit(subst(M = 1, K), r, 0, plus)"
+    },
+    {
+      "kind": "section",
+      "input": "2. La ecuación de los rayos de luz"
+    },
+    {
+      "kind": "text",
+      "input": "El tiempo $t$ y el ángulo $phi$ no aparecen en el lagrangiano, así que hay dos cantidades que se conservan: la energía y el momento angular."
+    },
+    {
+      "kind": "math",
+      "input": "constantes_movimiento(-(1 - 2*M/r)*'diff(t, s)^2/2 + 'diff(r, s)^2/(2*(1 - 2*M/r)) + r^2*'diff(phi, s)^2/2, [t, r, phi], s)"
+    },
+    {
+      "kind": "text",
+      "input": "Con ellas, $u = 1/r$ en función del ángulo cumple $diff(u, phi)^2 = 1/b^2 - u^2 + 2*M*u^3$, donde $b$ es el parámetro de impacto (la distancia a la que pasaría el rayo si fuera recto). Al derivar, la derivada segunda de $u$ es la siguiente. Sin el término $3*M*u^2$ los rayos serían rectas."
+    },
+    {
+      "kind": "math",
+      "input": "ratsimp(diff(1/b^2 - u^2 + 2*M*u^3, u)/2)"
+    },
+    {
+      "kind": "text",
+      "input": "**La esfera de fotones.** El potencial de la luz tiene un máximo en $r = 3*M$: ahí puede girar en círculo. El rayo que llega justo a esa órbita tiene $b = 3*sqrt(3)*M$, y ese es el radio de la sombra que se ve desde lejos."
+    },
+    {
+      "kind": "math",
+      "input": "V: (1 - 2*m/r)/r^2$\nassume(m > 0)$\nsolve(diff(V, r) = 0, r)\nradcan(1/sqrt(subst(r = 3*m, V)))"
+    },
+    {
+      "kind": "section",
+      "input": "3. La solución exacta"
+    },
+    {
+      "kind": "text",
+      "input": "El polinomio $1/b^2 - u^2 + 2*u^3$ es de grado 3, así que $u$ es una función elíptica. Si $b > 3*sqrt(3)$ tiene tres raíces reales y el rayo **escapa**; si es menor tiene una sola y el rayo **cae**. Cada caso se escribe con $sn$ o con $cn$."
+    },
+    {
+      "kind": "math",
+      "input": "raiz(b, j) := 1/6 + cos((acos(1 - 54/b^2) + j*2*pi)/3)/3$\ngiro(b) := sqrt((raiz(b, 0) - raiz(b, 1))/2)$\nmod1(b) := sqrt((raiz(b, -1) - raiz(b, 1))/(raiz(b, 0) - raiz(b, 1)))$\nang1(b, v) := elliptic_f(asin(sqrt((v - raiz(b, 1))/(raiz(b, -1) - raiz(b, 1)))), mod1(b))$\nescapa(b, a) := raiz(b, 1) + (raiz(b, -1) - raiz(b, 1))*jacobi_sn(giro(b)*a + ang1(b, 0), mod1(b))^2$\nfin_escapa(b) := 2*(elliptic_k(mod1(b)) - ang1(b, 0))/giro(b)$"
+    },
+    {
+      "kind": "math",
+      "input": "rneg(b) := 1/6 - cosh(acosh(54/b^2 - 1)/3)/3$\nalfa(b) := sqrt(2*rneg(b)^2 - rneg(b)/2 - 1/(2*b^2*rneg(b)))$\nmod2(b) := sqrt(1/2 + (1/4 - 3*rneg(b)/2)/(2*alfa(b)))$\nang2(b, v) := elliptic_f(acos((alfa(b) - v + rneg(b))/(alfa(b) + v - rneg(b))), mod2(b))$\ncae(b, a) := rneg(b) + alfa(b)*(2/(1 + jacobi_cn(sqrt(2*alfa(b))*a + ang2(b, 0), mod2(b))) - 1)$\nfin_cae(b) := (ang2(b, 1/2) - ang2(b, 0))/sqrt(2*alfa(b))$"
+    },
+    {
+      "kind": "text",
+      "input": "Comprobación: la fórmula y la integración numérica con Runge–Kutta dan lo mismo tras girar 1 radián, con $b = 6$ (escapa) y con $b = 3$ (cae)."
+    },
+    {
+      "kind": "math",
+      "input": "float([escapa(6, 1), cae(3, 1)])\nmakelist(last(rk([p, 3*u^2 - u], [u, p], [0, 1/b], [a, 0, 1, 0.01]))[2], b, [6, 3])"
+    },
+    {
+      "kind": "section",
+      "input": "4. Cómo se doblan los rayos"
+    },
+    {
+      "kind": "text",
+      "input": "Rayos paralelos que llegan desde la derecha. Los que pasan a menos de $3*sqrt(3) = 5.196$ caen (naranja); los demás escapan desviados (turquesa). El que pasa a 5,2, casi el valor crítico, rodea el agujero y sale otra vez hacia la derecha. El círculo blanco es la esfera de fotones, y el disco, el agujero negro."
+    },
+    {
+      "kind": "math",
+      "input": "rayo(f, b, s, fin) := parametric(cos(a)/f(b, a), s*sin(a)/f(b, a), a, 0.01, fin)$\nazules: makelist(estilo(rayo(escapa, b, s, fin_escapa(b) - 0.01), \"turquesa\", 1.6), b, [5.2, 5.3, 5.6, 6.2, 7, 8, 9, 10], s, [1, -1])$\nnaranjas: makelist(estilo(rayo(cae, b, s, fin_cae(b)), \"naranja\", 1.6), b, [0.5, 1.5, 2.5, 3.5, 4.5, 5.1], s, [1, -1])$\nfotones: estilo(parametric(3*cos(a), 3*sin(a), a, 0, 2*pi), \"blanco\", 0.8)$\nagujero: estilo(parametric(2*cos(a), 2*sin(a), a, 0, 2*pi), \"#5a6170\", \"relleno\")$\nsuperponer(azules, naranjas, fotones, agujero, [fondo, \"#0b0e16\"], [leyenda, false], [misma_escala], [x, -14, 14], [y, -9, 9])"
+    },
+    {
+      "kind": "section",
+      "input": "5. La luz sobre el espacio curvado"
+    },
+    {
+      "kind": "text",
+      "input": "El **paraboloide de Flamm** dibuja la curvatura: una superficie en la que las distancias medidas sobre ella son las del plano ecuatorial. Su altura sale de una integral, y al volver a calcular la métrica de la superficie aparece justo el término radial de Schwarzschild."
+    },
+    {
+      "kind": "math",
+      "input": "integrate(sqrt(2)/sqrt(x - 2), x, 2, 10)\nprimera_forma([r*cos(p), r*sin(p), 2*sqrt(2*(r - 2))], [r, p])"
+    },
+    {
+      "kind": "text",
+      "input": "Los mismos rayos, ahora sobre esa superficie. El anillo blanco es la esfera de fotones, $r = 3$."
+    },
+    {
+      "kind": "math",
+      "input": "alto(r) := 2*sqrt(2*abs(r - 2))$\nentra1(b, r) := (ang1(b, 1/r) - ang1(b, 0))/giro(b)$\nentra2(b, r) := (ang2(b, 1/r) - ang2(b, 0))/sqrt(2*alfa(b))$\nluz(f, b, s, a0, a1) := parametric3d(cos(a)/f(b, a), s*sin(a)/f(b, a), alto(1/f(b, a)), a, a0, a1)$\nl1: makelist(estilo(luz(escapa, b, s, entra1(b, 15), fin_escapa(b) - entra1(b, 15)), \"turquesa\", 2.4), b, [5.25, 6, 7.5, 9.5], s, [1, -1])$\nl2: makelist(estilo(luz(cae, b, s, entra2(b, 15), fin_cae(b)), \"naranja\", 2.4), b, [1.5, 3, 4.5], s, [1, -1])$\nembudo: estilo(plot3d([r*cos(p), r*sin(p), alto(r)], [r, 2, 15], [p, 0, 2*pi]), \"#2b3a78\")$\nanillo: estilo(parametric3d(3*cos(a), 3*sin(a), alto(3), a, 0, 2*pi), \"blanco\", 2)$\nsuperponer(embudo, l1, l2, anillo, [fondo, \"#0b0e16\"], [leyenda, false], [ejes, false])"
+    },
+    {
+      "kind": "section",
+      "input": "6. La imagen"
+    },
+    {
+      "kind": "text",
+      "input": "El disco de gas va de $r = 6$ (la última órbita estable) a $r = 24$, y lo miramos a 80° de su eje. Cada punto $(x, y)$ de la imagen es un rayo con $b = sqrt(x^2 + y^2)$: seguimos la luz hacia atrás hasta que corta el disco y vemos a qué distancia lo hace. El brillo es el del modelo de Page y Thorne, corregido por el efecto Doppler y la gravedad con el factor $(1 + z)^(-4)$."
+    },
+    {
+      "kind": "math",
+      "input": "inc: 80*pi/180$\nu_luz(b, a) := if b > 3*sqrt(3) then (if a < fin_escapa(b) then escapa(b, a) else 0) else (if a < fin_cae(b) then cae(b, a) else 0)$\nbarrido(x, y) := atan2(cos(inc)*sqrt(x^2 + y^2), -y*sin(inc))$\nemite(r) := (sqrt(r) - sqrt(6) + sqrt(3)/2*log((sqrt(r) + sqrt(3))*(sqrt(6) - sqrt(3))/((sqrt(r) - sqrt(3))*(sqrt(6) + sqrt(3)))))/((r - 3)*r^(5/2))$\nllega(x, u) := if u > 1/24 and u < 1/6 then emite(1/u)*(1 - 3*u)^2/(1 + x*sin(inc)*u^(3/2))^4 else 0$\nimagen(x, y, n) := llega(x, u_luz(sqrt(x^2 + y^2), barrido(x, y) + n*pi))$\nvista(x, y) := if imagen(x, y, 0) > 0 then imagen(x, y, 0) else imagen(x, y, 1)$"
+    },
+    {
+      "kind": "text",
+      "input": "El arco de arriba es la parte del disco que está **detrás** del agujero: la gravedad dobla su luz por encima. El arco de abajo es la cara inferior del disco, vista con rayos que rodean el agujero ($n = 1$). La izquierda brilla más porque ahí el gas viene hacia nosotros."
+    },
+    {
+      "kind": "math",
+      "input": "superponer(densidad(sqrt(vista(x, y)), [x, -27, 27], [y, -12, 17], \"fuego\"), [fondo, \"negro\"], [ejes, false], [leyenda, false], [misma_escala])"
+    },
+    {
+      "kind": "section",
+      "input": "7. Comprobación con el Sol"
+    },
+    {
+      "kind": "text",
+      "input": "Lejos del agujero la desviación se acerca a $4*M/b$: con $b = 10^4$, la solución exacta multiplicada por $b$ da casi 4. Con los datos del Sol salen los **1,75 segundos de arco** que predijo Einstein y que confirmó el eclipse de 1919."
+    },
+    {
+      "kind": "math",
+      "input": "float((fin_escapa(10^4) - pi)*10^4)\nfloat(4*6.6743e-11*1.98847e30/(299792458^2*6.957e8)*180/pi*3600)"
+    },
+    {
+      "kind": "text",
+      "input": "*Resuelto por el equipo de SifG22 con Integra.*"
+    }
+  ]
+}

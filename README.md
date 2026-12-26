@@ -11,9 +11,9 @@ Escribes la cuenta, pulsas Mayús + Intro y el resultado sale como en un libro.
 [![Descargas](https://img.shields.io/github/downloads/SifG22-Team/Integra/total?label=descargas&color=3b6fe0)](https://github.com/SifG22-Team/Integra/releases)
 ![Windows 10 y 11](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078d4)
 ![x64 y ARM64](https://img.shields.io/badge/x64%20%C2%B7%20ARM64-instalador%20o%20portable-555)
-![Gratis](https://img.shields.io/badge/precio-gratis-2ea44f)
+[![Código abierto, GPL-3.0](https://img.shields.io/badge/c%C3%B3digo%20abierto-GPL--3.0-2ea44f)](LICENSE)
 
-[**Descargar**](#descargar) · [Novedades de la 0.3.1](#novedades-de-la-031) · [Qué hace](#qué-hace) · [Ingeniería y matemáticas](#para-ingeniería-y-para-matemáticas) · [Cifras](#en-cifras)
+[**Descargar**](#descargar) · [Novedades de la 0.4.0](#novedades-de-la-040) · [Qué hace](#qué-hace) · [Ingeniería y matemáticas](#para-ingeniería-y-para-matemáticas) · [Cifras](#en-cifras) · [Código](#código-abierto)
 
 <img src="docs/img/cuaderno.png" width="900" alt="Un cuaderno de Integra con derivadas, integrales, un límite y una serie">
 
@@ -23,8 +23,9 @@ Escribes la cuenta, pulsas Mayús + Intro y el resultado sale como en un libro.
 
 Integra es un programa para Windows que hace cálculo simbólico: derivadas, integrales, límites,
 series, Taylor, ecuaciones, matrices y gráficas, con resultados exactos y, cuando hacen falta,
-en decimales. Nació para las prácticas de Análisis de primero de carrera y sirve igual para
-**resolver problemas de ingeniería o de matemáticas** sin pelearse con el programa. Todo está en
+en decimales. Nació para las prácticas de Análisis de primero de carrera y hoy llega a
+**problemas de máster y doctorado**: relatividad, mecánica analítica, geometría de superficies o
+sumación simbólica. Todo está en
 español, incluidos los errores, que dicen qué falta y dónde. El motor de cálculo es propio y
 está escrito desde cero en Rust, así que **no hace falta nada más**: se instala en un momento
 (sin permisos de administrador) o se usa tal cual, como un solo archivo.
@@ -57,6 +58,47 @@ ode2('diff(y,x,2) + y = tan(x), y, x)        →  y = k₁ cos x + k₂ sin x + 
 ilt(1/(s^2 + 1)^2, s, t)                     →  (sin t − t cos t)/2
 expm(matrix([0, 1], [-1, 0]) t)              →  [[cos t, sin t], [−sin t, cos t]]
 ```
+
+### Y de nivel de máster y doctorado
+
+```text
+ricci(g, [t, r, theta, phi])   (Schwarzschild)     →  0: cumple las ecuaciones de Einstein en el vacío
+kretschmann(g, [t, r, theta, phi])                 →  48M²/r⁶
+curvatura_media([u*cos(v), u*sin(v), v/2], [u, v]) →  0: el helicoide es una superficie mínima
+zeilberger(binomial(n, k)^2, k, n)                 →  la recurrencia que cumple la suma, demostrada
+eliminar([x = t^2, y = t^3], [t])                  →  la curva sin el parámetro
+residuo(e^(z + 1/z), z, 0)                         →  I₁(2)
+zeta(-1)                                           →  −1/12
+```
+
+## Novedades de la 0.4.0
+
+<p align="center"><img src="docs/img/galeria-0.4.png" width="100%" alt="Imagen de un agujero negro con su disco, un nudo en 3D, el giroide, rayos de luz sobre el espacio curvado, una función compleja en colores, la superficie de Clebsch y dos ondas que se cruzan, todo dibujado con Integra"></p>
+
+Todo lo de la imagen sale de dos cuadernos: [la imagen de un agujero negro](ejemplos/16_agujero_negro.integra),
+calculada a partir de las ecuaciones de Einstein, y una [galería](ejemplos/17_galeria_visual.integra).
+
+- **Integra es de código abierto**, con licencia GPL-3.0. Todo el motor y todo el programa están
+  en este repositorio: se pueden leer, compilar, cambiar y compartir.
+- **Relatividad y geometría**: símbolos de Christoffel, tensores de Riemann, Ricci y Einstein,
+  invariante de Kretschmann, geodésicas, formas fundamentales y curvaturas de una superficie.
+- **Mecánica analítica**: ecuaciones de Euler-Lagrange, cantidades conservadas, hamiltoniano y
+  corchetes de Poisson.
+- **Ecuaciones**: sistemas de ecuaciones diferenciales (`desolve`), soluciones en serie, Airy,
+  Hermite, Riccati y Clairaut; calor, ondas y Laplace en un rectángulo (`calor`, `ondas`, `dirichlet`).
+- **Álgebra y sumas**: bases de Gröbner, eliminación de variables, forma de Jordan, y los
+  algoritmos de Gosper y Zeilberger.
+- **Más integrales, límites y transformadas**: funciones elípticas de Jacobi, Bessel, polilogaritmos,
+  transformada de Fourier, residuos en singularidades esenciales y ζ en los enteros negativos.
+- **Gráficas nuevas**: funciones complejas en colores (`plano_complejo`), superficies implícitas en
+  3D (`implicita3d`), mapas de calor (`densidad`), varias figuras juntas (`superponer`) y estilos
+  (`estilo`): colores, grosores, degradados, transparencias y tubos.
+- **PDF mejores**: el 3D sale liso y con luz, sin costuras, y los mapas de color como imagen.
+- **Más rápido con fórmulas enormes**: las partes repetidas de una función se calculan una sola
+  vez al dibujarla, y `assume(…)` ya no frena las cuentas. El cuaderno del agujero negro pasó de
+  unos 15 segundos a 1 durante el desarrollo, con la misma imagen.
+- **Arreglos**: `x(t)` ya no se lee como un producto, límites con exponenciales que dominan,
+  residuos que daban 0 sin serlo, y las gráficas guardadas con `$` ya no se enseñan solas.
 
 ## Novedades de la 0.3.1
 
@@ -172,7 +214,7 @@ buscar a mano en *Ayuda → Buscar actualizaciones*.
 - Vista previa de la fórmula mientras escribes y autocompletado que explica cada función.
 - Errores en español: «falta cerrar con «)»», «¿Querías decir integrate?».
 - Asistentes que piden los datos y enseñan la fórmula antes de calcular; referencia con
-  257 funciones y su ejemplo (F1).
+  295 funciones y su ejemplo (F1).
 - Tema claro u oscuro, buscar y reemplazar, deshacer y guardado automático.
 
 </td>
@@ -248,14 +290,14 @@ respuesta se comprueba con números, sin fiarse de ninguno de los dos programas.
 
 Para leerlo bien:
 
-- **La 0.3.0 sigue en 119 de 119**, sin ninguna respuesta incorrecta (se repite la prueba en
+- **La 0.4.0 sigue en 119 de 119**, sin ninguna respuesta incorrecta (se repite la prueba en
   cada versión).
 - **El 100 % no salió a la primera.** En la primera pasada (versión 0.1.0) Integra resolvió 113
   de 119, sin ninguna respuesta incorrecta: seis las devolvía sin hacer. La 0.1.1 añade al
   motor lo que faltaba y se repitió la prueba sin tocar el corrector.
 - Los problemas los eligió el equipo de Integra y son del nivel para el que está hecho el
   programa: no es una comparación general de cálculo simbólico. SymPy hace muchas cosas
-  (ecuaciones en derivadas parciales, funciones hipergeométricas…) que Integra no hace.
+  (funciones hipergeométricas, por ejemplo) que Integra no hace.
 - Los tiempos cambian de una pasada a otra (la mediana de Integra ha ido de 0,11 a 0,48 ms y
   la de SymPy de 97 a 131 ms); por eso la tabla da lo que se cumple en todas.
 
@@ -263,16 +305,30 @@ Los 119 problemas, resueltos uno a uno y explicados, están en
 **[Los-119-problemas-de-Integra.pdf](https://github.com/SifG22-Team/Integra/releases/latest/download/Los-119-problemas-de-Integra.pdf)**
 (un PDF hecho con el propio Integra).
 
-Cada versión pasa además **162 tests automáticos** (entre ellos, pruebas de propiedades que
+Cada versión pasa además **194 tests automáticos** (entre ellos, pruebas de propiedades que
 comprueban con números, en expresiones al azar, que simplificar no cambia el valor y que cada
 primitiva se deriva en su función) y **200 comprobaciones de interfaz** que escriben y pulsan
 como una persona.
 
 ## Lo que todavía no hace
 
-- Ecuaciones en derivadas parciales (EDP) y superficies implícitas 3D `f(x, y, z) = 0`.
-- Algunas integrales elípticas y funciones especiales avanzadas (Bessel, hipergeométricas).
+- Ecuaciones en derivadas parciales generales: solo calor, ondas y Laplace en los casos clásicos.
+- Funciones hipergeométricas generales y muchas integrales que salen con ellas.
 - Es solo para Windows: no hay versión para Mac, Linux, móvil ni web.
+
+## Código abierto
+
+El motor (`crates/integra-core`) y el programa (`crates/integra-app`) están escritos en Rust.
+Para compilarlo hace falta [Rust](https://rustup.rs) y, en Windows, las herramientas de C++ de
+Visual Studio:
+
+```sh
+git clone https://github.com/SifG22-Team/Integra
+cd Integra
+cargo run --release
+```
+
+Si encuentras una cuenta mal hecha o quieres añadir algo, mira [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Autoría
 
@@ -280,4 +336,9 @@ Integra es un programa de **[SifG22](https://www.sifg.net)**.
 
 ## Licencia
 
-Integra se puede descargar y usar gratis. © 2026 SifG22. El código del programa no es público.
+© 2026 SifG22. Integra es software libre, con licencia [GPL-3.0](LICENSE): se puede usar, estudiar,
+cambiar y compartir; quien reparta una versión cambiada tiene que publicar también su código con la
+misma licencia. Se ofrece sin ninguna garantía.
+
+El nombre «Integra» y los logotipos de Integra y de SifG22 no entran en la licencia: una versión
+cambiada tiene que llevar otro nombre y otro logotipo.

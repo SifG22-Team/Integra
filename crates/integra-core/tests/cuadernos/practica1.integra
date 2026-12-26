@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "cells": [
+    {
+      "kind": "title",
+      "input": "Práctica 1. Introducción a Maxima"
+    },
+    {
+      "kind": "section",
+      "input": "Primeros pasos"
+    },
+    {
+      "kind": "text",
+      "input": "Cada orden acaba en «;» (se ve el resultado) o en «$» (no se ve). % es el último resultado."
+    },
+    {
+      "kind": "math",
+      "input": "17/8*3-7/8;\n10*2.5;"
+    },
+    {
+      "kind": "math",
+      "input": "17/8*%;\n%+3;"
+    },
+    {
+      "kind": "text",
+      "input": "Prioridad de las operaciones: primero las potencias, después productos y cocientes, y al final sumas y restas."
+    },
+    {
+      "kind": "math",
+      "input": "-2^2-4;\n20-3*6+2;\n24/3*(6+2);\n5^2+1;\n8^(2+1);\n2*(7+1)/2^2;"
+    },
+    {
+      "kind": "text",
+      "input": "Constantes: %e, %pi y %i (en Integra también vale escribir e, pi, i)."
+    },
+    {
+      "kind": "math",
+      "input": "%e;\n%pi;\n%i;"
+    },
+    {
+      "kind": "math",
+      "input": "sqrt(2);\nlog(10);\nexp(2);\nsin(%pi);\n7!;"
+    },
+    {
+      "kind": "section",
+      "input": "Números exactos y aproximados"
+    },
+    {
+      "kind": "math",
+      "input": "1/4+1/5;\n0.25+1/5;\nsqrt(2)+sqrt(3);\nsqrt(2.0)+sqrt(3.0);"
+    },
+    {
+      "kind": "math",
+      "input": "float(sqrt(2));\nbfloat(sqrt(2));\nfloat(%pi);"
+    },
+    {
+      "kind": "text",
+      "input": "fpprec dice cuántas cifras da bfloat:"
+    },
+    {
+      "kind": "math",
+      "input": "fpprec:100$\nbfloat(%pi);"
+    },
+    {
+      "kind": "section",
+      "input": "Cálculo simbólico"
+    },
+    {
+      "kind": "math",
+      "input": "expand((x+y)^4);"
+    },
+    {
+      "kind": "math",
+      "input": "factor(y^4+4*x*y^3+6*x^2*y^2+4*x^3*y+x^4);"
+    },
+    {
+      "kind": "math",
+      "input": "ratsimp((a^2-b^2)/(a-b));"
+    },
+    {
+      "kind": "math",
+      "input": "solve(x^2-3*x+2=0,x);\nsolve(a*x^2+b*x+c=0,x);\nsolve(x^2-2*y=1,y);"
+    },
+    {
+      "kind": "math",
+      "input": "subst(2,x,x^2+2);\nsubst(-1,a,a-4);"
+    },
+    {
+      "kind": "section",
+      "input": "Gráficas"
+    },
+    {
+      "kind": "math",
+      "input": "wxplot2d([sin(2*x)],[x,-5,5])$"
+    },
+    {
+      "kind": "math",
+      "input": "wxplot2d([x,x^2,x^3,x^4],[x,-1,1])$"
+    },
+    {
+      "kind": "text",
+      "input": "Curvas en paramétricas:"
+    },
+    {
+      "kind": "math",
+      "input": "wxplot2d(['parametric,t,t^2,[t,-5,5]])$"
+    },
+    {
+      "kind": "math",
+      "input": "wxplot2d(['parametric,sin(t)*(exp(cos(t))-2*cos(4*t)-sin(t/12)^5),cos(t)*(exp(cos(t))-2*cos(4*t)-sin(t/12)^5),[t,-%pi,%pi]])$"
+    },
+    {
+      "kind": "text",
+      "input": "Superficies en 3D (arrastra para girarla):"
+    },
+    {
+      "kind": "math",
+      "input": "wxplot3d(sin(2*x)*cos(y),[x,-5,5],[y,-5,5])$"
+    },
+    {
+      "kind": "section",
+      "input": "Variables y funciones"
+    },
+    {
+      "kind": "math",
+      "input": "a:3;\na^2;\nlog(a);"
+    },
+    {
+      "kind": "math",
+      "input": "kill(all);\na;"
+    },
+    {
+      "kind": "math",
+      "input": "f(x):=sqrt(x^2+1);\nwxplot2d([f(x)],[x,-10,10])$"
+    },
+    {
+      "kind": "text",
+      "input": "Una función a trozos, con if … then … else:"
+    },
+    {
+      "kind": "math",
+      "input": "kill(all);\nf(x):=if x<0 then -x^2 else x^2+1;\nwxplot2d([f(x)],[x,-1,1])$"
+    }
+  ]
+}

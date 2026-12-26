@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "cells": [
+    {
+      "kind": "title",
+      "input": "Práctica 2. Resolución numérica de ecuaciones"
+    },
+    {
+      "kind": "section",
+      "input": "Método de bisección"
+    },
+    {
+      "kind": "text",
+      "input": "Ecuación 2x − sen x − 1 = 0. Primero la gráfica, para buscar un intervalo con cambio de signo (Bolzano)."
+    },
+    {
+      "kind": "math",
+      "input": "kill(all);\nf(x):=2*x-sin(x)-1;"
+    },
+    {
+      "kind": "math",
+      "input": "wxplot2d([f(x),0], [x,-5,5])$"
+    },
+    {
+      "kind": "math",
+      "input": "f(0);\nf(2), numer;"
+    },
+    {
+      "kind": "text",
+      "input": "f′(x) no se anula en (0, 2): la solución es única."
+    },
+    {
+      "kind": "math",
+      "input": "diff(f(x),x,1);"
+    },
+    {
+      "kind": "math",
+      "input": "block(\n[a:0,b:2,niter:10,x],\nfor n:0 thru niter do\n(\nx:(a+b)/2,\nif f(x)=0 then (print(\"La solucion exacta es \",x),break)\nelse if f(a)*f(x)<0 then\n(print(\"n= \",n,\", Valor aproximado= \",float(x), \" con un error menor que \",float((b-a)/2)),b:x)\nelse (print(\"n= \",n,\", Valor aproximado= \",float(x), \" con un error menor que \",float((b-a)/2)),a:x)\n));"
+    },
+    {
+      "kind": "section",
+      "input": "Método de Newton-Raphson"
+    },
+    {
+      "kind": "text",
+      "input": "Ecuación x³ + 4x − 10 = 0 en [1, 2]: f(1)·f(2) < 0, f′ y f″ no cambian de signo."
+    },
+    {
+      "kind": "math",
+      "input": "kill(all);\nf(x):=x^3+4*x-10;\ndf(x):=3*x^2+4;"
+    },
+    {
+      "kind": "math",
+      "input": "block(\n[x:2.0,niter:5,xn],\nfor n:1 thru niter do\n(\nxn:x-f(x)/df(x),\nprint(\"n= \",n,\", x= \",xn,\", error estimado: \",abs(xn-x)),\nx:xn\n));"
+    },
+    {
+      "kind": "math",
+      "input": "find_root(f(x), x, 1, 2);"
+    }
+  ]
+}

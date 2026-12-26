@@ -1,0 +1,5 @@
+/target/
+/.claude/
+__pycache__/
+*.pyc
+/anuncio/para-el-blog.zip

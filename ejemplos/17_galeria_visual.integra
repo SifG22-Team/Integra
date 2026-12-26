@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "cells": [
+    {
+      "kind": "title",
+      "input": "Galería: funciones complejas, superficies y ondas"
+    },
+    {
+      "kind": "text",
+      "input": "Cada figura va con la cuenta que la explica. En las funciones complejas el **color es el argumento** de $f(z)$ (rojo, real positivo), los ceros van a negro, los polos a blanco, y cada anillo dobla el módulo."
+    },
+    {
+      "kind": "section",
+      "input": "1. Ceros y polos de una función racional"
+    },
+    {
+      "kind": "text",
+      "input": "Alrededor de un cero de orden 2 los colores dan dos vueltas; alrededor de un polo giran al revés. La cuenta de vueltas es el principio del argumento."
+    },
+    {
+      "kind": "math",
+      "input": "f(z) := (z^2 - 1)*(z - 2 - i)^2/(z^2 + 2 + 2*i)$\nplano_complejo(f(z), z, -3.6, 3.6, -2.4, 2.4)"
+    },
+    {
+      "kind": "section",
+      "input": "2. La función zeta de Riemann"
+    },
+    {
+      "kind": "text",
+      "input": "Los puntos oscuros en fila sobre la recta $Re(z) = 1/2$ son los ceros no triviales; el primero está en $1/2 + 14.1347*i$. Que **todos** estén en esa recta es la hipótesis de Riemann. En el eje real, a la izquierda, quedan los ceros triviales (−2, −4, −6…), y en $z = 1$, el polo."
+    },
+    {
+      "kind": "math",
+      "input": "plano_complejo(zeta(z), z, -26, 26, -2, 34)\nzeta(2)\nzeta(-1)"
+    },
+    {
+      "kind": "section",
+      "input": "3. Una singularidad esencial"
+    },
+    {
+      "kind": "text",
+      "input": "En cualquier entorno de $0$, por pequeño que sea, $e^(1/z)$ toma todos los valores menos uno (teorema de Picard). El residuo sigue siendo exacto."
+    },
+    {
+      "kind": "math",
+      "input": "plano_complejo(e^(1/z), z, -0.6, 0.6, -0.4, 0.4)\nresiduo(e^(1/z), z, 0)\nresiduo(e^(z + 1/z), z, 0)"
+    },
+    {
+      "kind": "section",
+      "input": "4. Superficies que no son gráficas de una función"
+    },
+    {
+      "kind": "text",
+      "input": "El **giroide**, una superficie que separa el espacio en dos laberintos iguales, y la superficie cúbica de Clebsch, que contiene 27 rectas."
+    },
+    {
+      "kind": "math",
+      "input": "implicita3d(sin(x)*cos(y) + sin(y)*cos(z) + sin(z)*cos(x) = 0, [x, -6.28, 6.28], [y, -6.28, 6.28], [z, -6.28, 6.28], \"integra\")\nimplicita3d(81*(x^3 + y^3 + z^3) - 189*(x^2*y + x^2*z + y^2*x + y^2*z + z^2*x + z^2*y) + 54*x*y*z + 126*(x*y + x*z + y*z) - 9*(x^2 + y^2 + z^2) - 9*(x + y + z) + 1 = 0, [x, -1.4, 1.4], [y, -1.4, 1.4], [z, -1.4, 1.4], \"mar\")"
+    },
+    {
+      "kind": "text",
+      "input": "Una superficie mínima de verdad: el **helicoide**. Su curvatura media es exactamente cero."
+    },
+    {
+      "kind": "math",
+      "input": "h: [u*cos(v), u*sin(v), v/2]$\ncurvatura_media(h, [u, v])\ncurvatura_gauss(h, [u, v])\nestilo(plot3d(h, [u, -2, 2], [v, -pi, pi]), \"viridis\", \"liso\")"
+    },
+    {
+      "kind": "section",
+      "input": "5. Una membrana que vibra"
+    },
+    {
+      "kind": "text",
+      "input": "Los modos de un tambor redondo son funciones de Bessel. Este es el modo (2, 2): $bessel_j(2, k*r)*cos(2*a)$, con $k$ el segundo cero de la función de Bessel."
+    },
+    {
+      "kind": "math",
+      "input": "k: find_root(bessel_j(2, x), x, 8, 9)\ntambor(x, y) := if x^2 + y^2 < 1 then bessel_j(2, k*sqrt(x^2 + y^2))*cos(2*atan2(y, x)) else 0$\nsuperponer(densidad(tambor(x, y), [x, -1.75, 1.75], [y, -1.05, 1.05], \"viridis\"), estilo(parametric(cos(t), sin(t), t, 0, 2*pi), \"blanco\", 2), [misma_escala], [leyenda, false])"
+    },
+    {
+      "kind": "section",
+      "input": "6. Dos ondas que se cruzan"
+    },
+    {
+      "kind": "math",
+      "input": "d(x, y, s) := sqrt((x - s)^2 + y^2)$\ndensidad(cos(8*d(x, y, 1.5)) + cos(8*d(x, y, -1.5)), [x, -5, 5], [y, -3, 3], \"mar\")"
+    },
+    {
+      "kind": "section",
+      "input": "7. Un nudo con degradado"
+    },
+    {
+      "kind": "math",
+      "input": "superponer(estilo(parametric3d((2 + cos(3*t))*cos(2*t), (2 + cos(3*t))*sin(2*t), sin(3*t), t, 0, 2*pi), \"integra\", \"tubo\", 16), [fondo, \"#0b0e16\"], [ejes, false], [leyenda, false])\nestilo(parametric(sin(5*t + pi/2), sin(4*t), t, 0, 2*pi), \"integra\", 3)"
+    },
+    {
+      "kind": "text",
+      "input": "*Hecho por el equipo de SifG22 con Integra.*"
+    }
+  ]
+}

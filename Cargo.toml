@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["crates/integra-core", "crates/integra-app"]
+default-members = ["crates/integra-app"]
+
+[workspace.package]
+version = "0.4.0"
+edition = "2021"
+license = "GPL-3.0-only"
+repository = "https://github.com/SifG22-Team/Integra"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"

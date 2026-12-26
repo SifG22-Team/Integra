@@ -1,0 +1,16 @@
+[package]
+name = "integra"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Integra: cuaderno de cálculo simbólico"
+
+[dependencies]
+integra-core = { path = "../integra-core" }
+eframe = { version = "0.31.1", default-features = false, features = ["wgpu", "default_fonts"] }
+rfd = "0.15"
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+flate2 = "1"

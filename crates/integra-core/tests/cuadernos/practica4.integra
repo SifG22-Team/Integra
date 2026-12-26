@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "cells": [
+    {
+      "kind": "title",
+      "input": "Práctica 4. Integración numérica"
+    },
+    {
+      "kind": "section",
+      "input": "Fórmulas de tipo interpolatorio"
+    },
+    {
+      "kind": "text",
+      "input": "La fórmula del trapecio sale de integrar el polinomio que interpola en a y b."
+    },
+    {
+      "kind": "math",
+      "input": "kill(all);\ndatos:[[a,f(a)],[b,f(b)]]$\nintegrate(lagrange(datos), x, a, b);\nfactor(%);"
+    },
+    {
+      "kind": "section",
+      "input": "Fórmulas simples"
+    },
+    {
+      "kind": "math",
+      "input": "kill(all);\nf(x):=%e^(-x^2);\nTrapecio(f,a,b):=block((b-a)*(f(a)+f(b))/2);\nSimpson(f,a,b):=block((b-a)*(f(a)+4*f((a+b)/2)+f(b))/6);"
+    },
+    {
+      "kind": "math",
+      "input": "Trapecio(f,0,1), numer;\nSimpson(f,0,1), numer;\nintegrate(f(x), x, 0, 1);\nfloat(%);"
+    },
+    {
+      "kind": "section",
+      "input": "Fórmulas compuestas"
+    },
+    {
+      "kind": "math",
+      "input": "kill(all);\nf(x):=(x^3-x+2)*%e^x;\nintegrate(f(x), x, 0, 2);\nvalorexacto:float(%);"
+    },
+    {
+      "kind": "math",
+      "input": "TrapecioCompuesta(f,a,b,n):=block([sum:0],\nh:(b-a)/n,\nsum:f(a)+f(b),\nfor k:1 thru n-1 do sum:sum+2*f(a+k*h),\nfloat((h/2)*sum));\naprox:TrapecioCompuesta(f,0,2,20);\nabs(valorexacto-aprox);"
+    },
+    {
+      "kind": "math",
+      "input": "SimpsonCompuesta(f,a,b,n):=block([sum:0],\nh:(b-a)/n,\nsum:f(a)+f(b),\nfor k:1 thru n-1 do sum:sum+2*f(a+k*h),\nfor k:0 thru n-1 do sum:sum+4*f(a+(k+1/2)*h),\nfloat((h/6)*sum));\naprox:SimpsonCompuesta(f,0,2,20);\nabs(valorexacto-aprox);"
+    }
+  ]
+}
