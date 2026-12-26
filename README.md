@@ -89,6 +89,17 @@ zeta(-1)                                           →  −1/12
 Todo lo de la imagen sale de dos cuadernos: [la imagen de un agujero negro](ejemplos/16_agujero_negro.integra),
 calculada a partir de las ecuaciones de Einstein, y una [galería](ejemplos/17_galeria_visual.integra).
 
+### La revista
+
+<p align="center"><a href="https://github.com/SifG22-Team/Integra/releases/download/v0.4.0/Integra-0.4.0-revista.pdf"><img src="docs/img/revista-0.4.png" width="100%" alt="Cinco páginas de la revista: la portada con el agujero negro, la función zeta en colores, orbitales del átomo de hidrógeno, el giroide y las figuras de Chladni"></a></p>
+
+**[Todo esto cabe en un cuaderno](https://github.com/SifG22-Team/Integra/releases/download/v0.4.0/Integra-0.4.0-revista.pdf)** (PDF, 48 páginas, 34 MB):
+relatividad, fractales, átomos, nudos, caos y sumas imposibles, con la celda de Integra que hace
+cada imagen. Los [17 cuadernos](https://github.com/SifG22-Team/Integra/releases/download/v0.4.0/Integra-0.4.0-revista-cuadernos.zip) van aparte, para abrirlos y
+cambiarlos.
+
+### Todo lo nuevo
+
 - **Integra es de código abierto**, con licencia GPL-3.0. Todo el motor y todo el programa están
   en este repositorio: se pueden leer, compilar, cambiar y compartir.
 - **Relatividad y geometría**: símbolos de Christoffel, tensores de Riemann, Ricci y Einstein,
