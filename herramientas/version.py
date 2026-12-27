@@ -10,17 +10,14 @@ actualización automática) y notas.md (el texto de la versión en GitHub).
 """
 import hashlib, json, os, re, shutil, sys
 
-v = "0.4.1"
+v = "0.4.2"
 # Primera línea de las notas de GitHub (lo de debajo, «Novedades», es `notes`).
-titular = "Integra %s: arreglos importantes en sumas y tablas, y listas mucho más rápidas." % v
-notes = """- **Sumas y tablas con condiciones**: `makelist`, `sum` y `product` podían dar un resultado falso sin avisar si dentro había un `if` con una igualdad, `gcd`, `length`, `coeff`, elementos de una lista y parecidos. Por ejemplo, `sum(if mod(k, 2) = 0 then k else -k, k, 1, 4)` daba −10 y es 2. Ahora se calcula cada término. Si usaste algo así en una versión anterior, repite la cuenta.
-- **`rest(lista, n)`** quita los `n` primeros elementos (antes quitaba siempre uno), y `rest(lista, -n)`, los últimos.
-- **Listas grandes**: recorrer o cambiar miles de datos con `datos[k]` ya no copia la lista entera en cada paso.
-- **`cabs` de polinomios de grado alto**: ya no pierde cifras.
-- **Taylor**: `at(taylor(sin(x), x, 0, 3), x = 1)` da el valor del polinomio (antes daba error).
-- **Funciones nuevas**: `cons(x, lista)` y `endcons(x, lista)`, para añadir un elemento al principio o al final.
-- **Gráficas**: los puntos muy pequeños se ven bien.
-- **Panel de variables**: las funciones que dibujan salen como las escribiste."""
+titular = "Integra %s: arreglos importantes en las integrales definidas, y dos cierres del programa." % v
+notes = """- **Integrales definidas de muchas vueltas**: con senos, cosenos, valores absolutos, `signum` o `if` en un intervalo de varias vueltas, el resultado podía ser falso sin avisar. Por ejemplo, `integrate(abs(sin(x)), x, 0, 10*pi)` daba 4 y es 20, e `integrate(1/(2 + cos(x)), x, 0, 100*pi)` daba 0. Pasaba también en algunos valores aproximados. Si usaste algo así en una versión anterior, repite la cuenta.
+- **Integrales que divergen**: si la función se va a infinito dentro del intervalo, ahora lo dice. `integrate(tan(x), x, 0, pi)` daba 0, e `integrate(1/sin(x)^2, x, -1, 1)`, un número negativo.
+- **Modo gráficas**: una función que se llama a sí misma sin fin, como `f(x) = f(x - 1) + 1`, cerraba el programa. Ahora sale un aviso.
+- **Guardar una gráfica como imagen**: si estaba cortada por el borde de la ventana, se cerraba el programa. Ahora se guarda la parte que se ve, y lo dice.
+- **Gráficas en SVG**: los colores con transparencia ya no salen más oscuros."""
 
 
 def main():

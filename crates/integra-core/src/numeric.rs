@@ -1180,11 +1180,11 @@ pub fn eval_with(e: &Expr, vars: &dyn Fn(&str) -> Option<f64>) -> Option<f64> {
                 let lo = eval_with(&a[2], vars)?;
                 let hi = eval_with(&a[3], vars)?;
                 if let Some(fast) = FastExpr::compile(&a[0], &[x.as_str()]) {
-                    return integrate_numeric(&|t| fast.eval(&[t]), lo, hi);
+                    return integrate_expr(&a[0], x, &|t| fast.eval(&[t]), lo, hi);
                 }
                 let body = a[0].clone();
                 let x = x.clone();
-                return integrate_numeric(&|t| eval_with(&body, &|s| if s == x { Some(t) } else { vars(s) }).unwrap_or(f64::NAN), lo, hi);
+                return integrate_expr(&body, &x, &|t| eval_with(&body, &|s| if s == x { Some(t) } else { vars(s) }).unwrap_or(f64::NAN), lo, hi);
             }
             let mut xs = Vec::with_capacity(a.len());
             for t in a {
@@ -1269,6 +1269,19 @@ pub fn integrate_numeric(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Option<f64> 
     adaptive(f, a, b, 1e-10 * (1.0 + (b - a).abs()), 0, &mut budget)
 }
 
+/// `integrate_numeric` para los valores `f` de una expresión `e`: si da varias vueltas, media onda cada
+/// vez. De una vez, los nodos pueden caer todos en el mismo punto de la onda y converger a un valor
+/// falso (∫₀^20π max(sen x, 0) dx daba 0).
+pub fn integrate_expr(e: &Expr, x: &str, f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Option<f64> {
+    let n = if a.is_finite() && b.is_finite() { (2.0 * crate::polos::turns(e, &Expr::sym(x), a, b)).ceil() } else { 0.0 };
+    if n < 4.0 {
+        return integrate_numeric(f, a, b);
+    }
+    let n = n.min(4000.0) as usize;
+    let at = |k: usize| if k == n { b } else { a + (b - a) * k as f64 / n as f64 };
+    (0..n).map(|k| integrate_numeric(f, at(k), at(k + 1))).sum()
+}
+
 /// Cuadratura corta para contrastar un resultado exacto: tolerancia holgada y pocos tramos
 /// (como mucho unas 3 000 evaluaciones). `None` si no converge con ese presupuesto, y entonces
 /// no dice nada sobre la integral.
@@ -1291,6 +1304,31 @@ pub fn integrate_check(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Option<f64> {
         return adaptive(&g, ta, tb, 1e-9, 0, &mut budget);
     }
     adaptive(f, a, b, 1e-9 * (1.0 + (b - a).abs()), 0, &mut budget)
+}
+
+/// Dos reglas de Gauss de paso fijo que coinciden en cuatro cifras, o `None`: no exige converger a
+/// ninguna tolerancia, así que solo vale para descartar un valor que no se parece.
+pub fn integrate_rough(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Option<f64> {
+    if !a.is_finite() || !b.is_finite() {
+        return None;
+    }
+    let rule = |n: usize| -> f64 {
+        let h = (b - a) / n as f64;
+        let d = 0.5 * 0.6f64.sqrt();
+        (0..n).map(|k| {
+            let m = a + h * (k as f64 + 0.5);
+            h * (5.0 * f(m - d * h) + 8.0 * f(m) + 5.0 * f(m + d * h)) / 18.0
+        }).sum()
+    };
+    let (u, v) = (rule(1201), rule(3203));
+    ((u - v).abs() <= 1e-4 * (1.0 + v.abs())).then_some(v)
+}
+
+/// Lo mismo que `integrate_check` para lo que da muchas vueltas: el intervalo, en `n` trozos. De una vez, los nodos caían
+/// todos en el mismo punto de la onda.
+pub fn integrate_in_pieces(f: &dyn Fn(f64) -> f64, a: f64, b: f64, n: usize) -> Option<f64> {
+    let h = (b - a) / n as f64;
+    (0..n).map(|k| integrate_check(f, a + h * k as f64, a + h * (k + 1) as f64)).sum()
 }
 
 /// Máximo de tramos de Gauss-Kronrod por integral (unas 60 000 evaluaciones): si no

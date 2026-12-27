@@ -55,6 +55,7 @@ pub mod ode;
 pub mod optimize;
 pub mod parse;
 pub mod plot;
+pub(crate) mod polos;
 pub mod poly;
 pub mod primitivas;
 pub mod reloj;

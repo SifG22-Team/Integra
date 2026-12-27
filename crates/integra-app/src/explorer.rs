@@ -890,7 +890,7 @@ impl Explorer {
                 Some(Figure::Area { f, a, b }) => {
                     let (lo, hi) = (a.min(*b).max(v[0]), a.max(*b).min(v[1]));
                     let under = if hi > lo { plot::sample_function(f, "x", lo, hi, (n / 2).max(60)) } else { Vec::new() };
-                    let value = integra_core::numeric::integrate_numeric(&|x| integra_core::numeric::eval_at(f, "x", x).unwrap_or(f64::NAN), *a, *b);
+                    let value = integra_core::numeric::integrate_expr(f, "x", &|x| integra_core::numeric::eval_at(f, "x", x).unwrap_or(f64::NAN), *a, *b);
                     let mid = (a + b) / 2.0;
                     let ym = integra_core::numeric::eval_at(f, "x", mid).unwrap_or(0.0) / 2.0;
                     (Fill::Under(under), value.map(|val| ((mid, ym), format!("∫ = {}", fmt(val)))))

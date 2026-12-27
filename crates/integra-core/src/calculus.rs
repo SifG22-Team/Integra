@@ -2051,8 +2051,22 @@ fn contrast_definite(f: &Expr, xn: &str, a: &Expr, b: &Expr, value: &Expr) -> Co
             numeric::integrate_numeric(&h, -half_pi, half_pi)
         }
     };
+    // Con muchas vueltas, a trozos: de una vez, los nodos caen todos en el mismo punto de la onda.
+    let turns = if va.is_finite() && vb.is_finite() { crate::polos::turns(f, &Expr::sym(xn), va, vb) } else { 0.0 };
+    // Si la cuadratura fina no converge (el redondeo junto a un cero de una raíz), una gruesa basta
+    // para ver que un valor no se parece en nada.
+    let rough = || match numeric::integrate_rough(&g, va, vb) {
+        Some(v) if (v - exact).abs() > 1e-2 * (1.0 + v.abs().max(exact.abs())) => Contrast::Differs,
+        _ => Contrast::Unknown,
+    };
+    if turns > 2.0 {
+        return match numeric::integrate_in_pieces(&g, va, vb, (2.0 * turns).ceil().min(1000.0) as usize) {
+            Some(v) if v.is_finite() => if (v - exact).abs() > 1e-6 * (1.0 + v.abs().max(exact.abs())) { Contrast::Differs } else { Contrast::Agrees },
+            _ => rough(),
+        };
+    }
     let Some(quick) = numeric::integrate_check(&g, va, vb).or_else(|| trig_sub(true)) else {
-        return Contrast::Unknown;
+        return rough();
     };
     let far = |p: f64, q: f64| (p - q).abs() > 1e-6 * (1.0 + p.abs().max(q.abs()));
     if !quick.is_finite() {
@@ -2152,6 +2166,13 @@ fn has_float(e: &Expr) -> bool {
 /// con un salto dentro del intervalo), se vuelve a calcular partiendo por los saltos; y si aun
 /// así no cuadra, se devuelve `Err(())`: mejor sin calcular que un valor exacto equivocado.
 pub fn definite(f: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Result<Expr, ()> {
+    // Un polo de dentro se salta la regla de Barrow, y junto a él la cuadratura no decide: se mira
+    // antes, y así tampoco se busca una primitiva que no hace falta.
+    if let Expr::Sym(xn) = x {
+        if let Some(v) = crate::polos::divergence(f, xn, a, b) {
+            return Ok(v);
+        }
+    }
     // Lo que no sale por el camino normal se busca entre las integrales clásicas de tabla.
     let value = match definite_inner(f, x, a, b) {
         // Un límite de la primitiva que solo salió en decimal (y con pocas cifras) no vale.
@@ -2205,6 +2226,10 @@ pub(crate) fn definite_inner(f: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Result<E
     if let Some(v) = known_improper(f, x, a, b) {
         return Ok(v);
     }
+    // √(1 ± cos t) es √2·|cos(t/2)|: la primitiva con raíces salta donde se anula.
+    if let Some(v) = half_angle(f, x).and_then(|g| definite_inner(&g, x, a, b).ok()) {
+        return Ok(v);
+    }
     // Racional par con denominador de grado alto en toda la recta: el doble de ∫₀^∞, que sale
     // por la fórmula de Euler (los residuos de 1/(x⁸ + 1) no acaban a tiempo).
     if a.is_sym("minf") && b.is_sym("inf") {
@@ -2220,11 +2245,11 @@ pub(crate) fn definite_inner(f: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Result<E
     }
     let order = numeric::approx(a).zip(numeric::approx(b));
     // Integrales definidas con `abs(...)` en intervalos finitos: partimos en los ceros del interior.
-    if contains_fun(f, &["abs"]) {
+    if contains_fun(f, &["abs", "sign", "signum"]) {
         if let Some((va, vb)) = order {
-            if va.is_finite() && vb.is_finite() && va != vb {
+            if va != vb {
                 if let Some(res) = definite_with_abs(f, x, xn, a, b, va, vb) {
-                    return Ok(res);
+                    return res;
                 }
             }
         }
@@ -2234,7 +2259,7 @@ pub(crate) fn definite_inner(f: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Result<E
         if let Some((va, vb)) = order {
             if va.is_finite() && vb.is_finite() && va != vb {
                 if let Some(res) = definite_piecewise(f, x, xn, a, b, va, vb) {
-                    return Ok(res);
+                    return res;
                 }
             }
         }
@@ -2300,7 +2325,8 @@ pub(crate) fn definite_inner(f: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Result<E
     // la regla de Barrow sume los saltos de ±π/2 correctamente.
     if let Some((va, vb)) = order {
         if va.is_finite() && vb.is_finite() && contains_fun(&big_f, &["tan"]) {
-            if let Some(splits) = weierstrass_splits(&big_f, x, va.min(vb), va.max(vb)) {
+            {
+                let splits = weierstrass_splits(&big_f, x, va.min(vb), va.max(vb)).ok_or(())?;
                 if !splits.is_empty() {
                     let (start, end) = if va <= vb { (a, b) } else { (b, a) };
                     let mut pts = vec![start.clone()];
@@ -2353,6 +2379,66 @@ pub(crate) fn definite_inner(f: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Result<E
     Ok(ratsimp_if_smaller(&sub(fb, fa)))
 }
 
+/// √(A ± A·cos u) y √(A ± A·sin u), con u de primer grado, escritos con el ángulo mitad.
+fn half_angle(f: &Expr, x: &Expr) -> Option<Expr> {
+    fn root(base: &Expr, x: &Expr) -> Option<Expr> {
+        if base.free_of(x) || !contains_fun(base, &["sin", "cos"]) || contains_fun(base, &["tan", "log", "abs"]) {
+            return None;
+        }
+        let shorter = crate::eval::trigsimp(base);
+        let direct = simplify(&sqrt(shorter.clone()));
+        if contains_fun(&direct, &["abs"]) && !matches!(&direct, Expr::Pow(..)) {
+            // 1 − cos²x = sen²x
+            return Some(direct);
+        }
+        one_wave(&expand(base), x).or_else(|| one_wave(&expand(&shorter), x)).or_else(|| one_wave(&expand(&crate::simplify::trigreduce(base)), x))
+    }
+    fn one_wave(base: &Expr, x: &Expr) -> Option<Expr> {
+        let Expr::Add(terms) = base.clone() else { return None };
+        let (k, wave): (Vec<Expr>, Vec<Expr>) = terms.into_iter().partition(|t| t.free_of(x));
+        let (k, [wave]) = (add(k), wave.as_slice()) else { return None };
+        let factors = if let Expr::Mul(v) = wave { v.clone() } else { vec![wave.clone()] };
+        let (amp, trig): (Vec<Expr>, Vec<Expr>) = factors.into_iter().partition(|t| t.free_of(x));
+        let [Expr::Fun(name, arg)] = trig.as_slice() else { return None };
+        let [u] = arg.as_slice() else { return None };
+        linear(u, x)?;
+        let ratio = ratsimp(&div(mul(amp), k.clone()));
+        let plus = if ratio.is_one() { true } else if ratio == Expr::int(-1) { false } else { return None };
+        if numeric::approx(&k).is_some_and(|k| k <= 0.0) {
+            return None;
+        }
+        let half = expand(&div(u.clone(), Expr::int(2)));
+        let shifted = add(vec![half.clone(), div(Expr::pi(), Expr::int(4))]);
+        // Sin pasar por `simplify`, que volvería a escribir el seno con el ángulo desplazado.
+        let inner = match (name.as_str(), plus) {
+            ("cos", true) => cos(half),
+            ("cos", false) => sin(half),
+            ("sin", true) => sin(shifted),
+            ("sin", false) => cos(shifted),
+            _ => return None,
+        };
+        Some(mul(vec![simplify(&sqrt(mul(vec![Expr::int(2), k]))), func("abs", vec![inner])]))
+    }
+    fn go(e: &Expr, x: &Expr, found: &mut bool) -> Expr {
+        if let Expr::Pow(b, n) = e {
+            let k = mul(vec![Expr::int(2), (**n).clone()]);
+            if k.as_i64().is_some_and(|k| k > 0 && k % 2 == 1) {
+                if let Some(r) = root(b, x) {
+                    *found = true;
+                    return pow(r, k);
+                }
+            }
+        }
+        if e.free_of(x) { e.clone() } else { e.map(|u| go(u, x, found)) }
+    }
+    if !contains_fun(f, &["sin", "cos"]) {
+        return None;
+    }
+    let mut found = false;
+    let g = go(f, x, &mut found);
+    found.then(|| simplify(&g))
+}
+
 fn neg_inf(e: &Expr) -> Expr {
     if e.is_sym("inf") {
         Expr::minf()
@@ -2361,11 +2447,13 @@ fn neg_inf(e: &Expr) -> Expr {
     }
 }
 
-/// Parte ∫ₐᵇ f(x) dx cuando f contiene `abs(g(x))`, buscando los ceros de g en (a, b).
-fn definite_with_abs(f: &Expr, x: &Expr, xn: &str, a: &Expr, b: &Expr, va: f64, vb: f64) -> Option<Expr> {
+/// Parte ∫ₐᵇ f(x) dx cuando f contiene `abs(g(x))` o `sign(g(x))`, buscando los ceros de g en (a, b).
+/// `None` si no es el caso (o hay letras) y `Some(Err)` si lo es y no se puede: seguir con la primitiva
+/// daría un valor equivocado.
+fn definite_with_abs(f: &Expr, x: &Expr, xn: &str, a: &Expr, b: &Expr, va: f64, vb: f64) -> Option<Result<Expr, ()>> {
     fn collect_abs(e: &Expr, x: &Expr, out: &mut Vec<Expr>) {
         match e {
-            Expr::Fun(n, args) if n == "abs" && args.len() == 1 && !args[0].free_of(x) => {
+            Expr::Fun(n, args) if matches!(n.as_str(), "abs" | "sign" | "signum") && args.len() == 1 && !args[0].free_of(x) => {
                 if !out.contains(&args[0]) {
                     out.push(args[0].clone());
                 }
@@ -2380,20 +2468,23 @@ fn definite_with_abs(f: &Expr, x: &Expr, xn: &str, a: &Expr, b: &Expr, va: f64, 
     }
     let mut inners = Vec::new();
     collect_abs(f, x, &mut inners);
-    if inners.is_empty() {
+    if inners.is_empty() || inners.iter().any(|g| numeric::FastExpr::compile(g, &[xn]).is_none()) {
         return None;
     }
     let (lo, hi) = (va.min(vb), va.max(vb));
-    let tol = 1e-9 * (1.0 + lo.abs().max(hi.abs()));
+    // En un intervalo infinito, si no hay ondas, los ceros caen en un trozo.
+    if !(lo.is_finite() && hi.is_finite()) && inners.iter().any(|g| crate::polos::turns(g, x, 0.0, 1.0) > 0.0) {
+        return None;
+    }
+    // Se mira de cerca y, si el intervalo es infinito, también muy lejos (|x − 2000|/x³ de 1 a ∞).
+    let window = |w: f64| (if lo.is_finite() { lo } else { hi.min(0.0) - w }, if hi.is_finite() { hi } else { lo.max(0.0) + w });
+    let windows = if lo.is_finite() && hi.is_finite() { vec![(lo, hi)] } else { vec![window(1e3), window(1e9)] };
     let mut splits: Vec<(f64, Expr)> = Vec::new();
     for g in &inners {
-        if let Ok(sols) = crate::solve::solve_one(g, xn) {
-            for s in sols.values {
-                if let Some(sv) = numeric::approx(&s) {
-                    if sv > lo + tol && sv < hi - tol {
-                        splits.push((sv, s));
-                    }
-                }
+        for (from, to) in &windows {
+            match crate::polos::exact_zeros(g, xn, *from, *to) {
+                Some(zeros) => splits.extend(zeros),
+                None => return Some(Err(())),
             }
         }
     }
@@ -2410,6 +2501,10 @@ fn definite_with_abs(f: &Expr, x: &Expr, xn: &str, a: &Expr, b: &Expr, va: f64, 
                 let v = numeric::eval_at(&inner, xn, mid)?;
                 Some(if v >= 0.0 { inner } else { neg(inner) })
             }
+            Expr::Fun(n, args) if matches!(n.as_str(), "sign" | "signum") && args.len() == 1 && !args[0].free_of(x) => {
+                let v = numeric::eval_at(&resolve_abs(&args[0], x, xn, mid)?, xn, mid)?;
+                Some(Expr::int(if v > 0.0 { 1 } else if v < 0.0 { -1 } else { 0 }))
+            }
             other => {
                 let mut ok = true;
                 let mapped = other.map(|u| match resolve_abs(u, x, xn, mid) {
@@ -2425,51 +2520,53 @@ fn definite_with_abs(f: &Expr, x: &Expr, xn: &str, a: &Expr, b: &Expr, va: f64, 
     }
     let mut parts = Vec::new();
     for w in pts.windows(2) {
-        let mid = 0.5 * (w[0].0 + w[1].0);
+        let mid = match (w[0].0.is_finite(), w[1].0.is_finite()) {
+            (true, true) => 0.5 * (w[0].0 + w[1].0),
+            (true, false) => w[0].0 + 1.0,
+            (false, true) => w[1].0 - 1.0,
+            _ => 0.0,
+        };
         let piece = resolve_abs(f, x, xn, mid)?;
-        if contains_fun(&piece, &["abs"]) {
+        if contains_fun(&piece, &["abs"]) && !contains_fun(f, &["if"]) {
             return None;
         }
-        parts.push(definite_inner(&piece, x, &w[0].1, &w[1].1).ok()?);
+        match definite_inner(&piece, x, &w[0].1, &w[1].1) {
+            Ok(v) => parts.push(v),
+            Err(()) => return Some(Err(())),
+        }
     }
     let total = ratsimp_if_smaller(&add(parts));
-    Some(if va <= vb { total } else { neg(total) })
+    Some(Ok(if va <= vb { total } else { neg(total) }))
 }
 
 /// Parte ∫ₐᵇ f(x) dx cuando f es una función a trozos `if(cond, e1, e2)`.
-fn definite_piecewise(f: &Expr, x: &Expr, xn: &str, a: &Expr, b: &Expr, va: f64, vb: f64) -> Option<Expr> {
-    fn collect_breaks(e: &Expr, x: &Expr, xn: &str, out: &mut Vec<(f64, Expr)>) {
+fn definite_piecewise(f: &Expr, x: &Expr, xn: &str, a: &Expr, b: &Expr, va: f64, vb: f64) -> Option<Result<Expr, ()>> {
+    fn collect_breaks(e: &Expr, x: &Expr, out: &mut Vec<Expr>) {
         match e {
             Expr::Fun(n, args) if n == "if" && args.len() >= 2 => {
-                collect_cond_breaks(&args[0], x, xn, out);
+                collect_cond_breaks(&args[0], x, out);
                 for u in &args[1..] {
-                    collect_breaks(u, x, xn, out);
+                    collect_breaks(u, x, out);
                 }
             }
             _ => {
                 for o in e.operands() {
-                    collect_breaks(o, x, xn, out);
+                    collect_breaks(o, x, out);
                 }
             }
         }
     }
-    fn collect_cond_breaks(c: &Expr, x: &Expr, xn: &str, out: &mut Vec<(f64, Expr)>) {
+    fn collect_cond_breaks(c: &Expr, x: &Expr, out: &mut Vec<Expr>) {
         match c {
             Expr::Rel(_, l, r) => {
                 let diff_e = sub((**l).clone(), (**r).clone());
-                if !diff_e.free_of(x) {
-                    if let Ok(sols) = crate::solve::solve_one(&diff_e, xn) {
-                        for s in sols.values {
-                            if let Some(sv) = numeric::approx(&s) {
-                                out.push((sv, s));
-                            }
-                        }
-                    }
+                if !diff_e.free_of(x) && !out.contains(&diff_e) {
+                    out.push(diff_e);
                 }
             }
             Expr::Fun(_, args) => {
                 for u in args {
-                    collect_cond_breaks(u, x, xn, out);
+                    collect_cond_breaks(u, x, out);
                 }
             }
             _ => {}
@@ -2477,8 +2574,14 @@ fn definite_piecewise(f: &Expr, x: &Expr, xn: &str, a: &Expr, b: &Expr, va: f64,
     }
     let (lo, hi) = (va.min(vb), va.max(vb));
     let tol = 1e-9 * (1.0 + lo.abs().max(hi.abs()));
-    let mut splits = Vec::new();
-    collect_breaks(f, x, xn, &mut splits);
+    let (mut conds, mut splits) = (Vec::new(), Vec::new());
+    collect_breaks(f, x, &mut conds);
+    for g in conds.iter().filter(|g| numeric::FastExpr::compile(g, &[xn]).is_some()) {
+        match crate::polos::exact_zeros(g, xn, lo, hi) {
+            Some(zeros) => splits.extend(zeros),
+            None => return Some(Err(())),
+        }
+    }
     splits.retain(|(v, _)| *v > lo + tol && *v < hi - tol);
     splits.sort_by(|p, q| p.0.total_cmp(&q.0));
     splits.dedup_by(|p, q| (p.0 - q.0).abs() < 1e-8);
@@ -2503,10 +2606,13 @@ fn definite_piecewise(f: &Expr, x: &Expr, xn: &str, a: &Expr, b: &Expr, va: f64,
         if contains_fun(&piece, &["if"]) {
             return None;
         }
-        parts.push(definite_inner(&piece, x, &w[0].1, &w[1].1).ok()?);
+        match definite_inner(&piece, x, &w[0].1, &w[1].1) {
+            Ok(v) => parts.push(v),
+            Err(()) => return Some(Err(())),
+        }
     }
     let total = ratsimp_if_smaller(&add(parts));
-    Some(if va <= vb { total } else { neg(total) })
+    Some(Ok(if va <= vb { total } else { neg(total) }))
 }
 
 /// Busca polos de `tan(c·x + d)` dentro de (lo, hi) para dividir la regla de Barrow.
@@ -2538,7 +2644,7 @@ fn weierstrass_splits(e: &Expr, x: &Expr, lo: f64, hi: f64) -> Option<Vec<Expr>>
         let v2 = (cv * hi + dv - 0.5 * pi) / pi;
         let kmin = v1.min(v2).floor() as i64 - 1;
         let kmax = v1.max(v2).ceil() as i64 + 1;
-        if kmax - kmin > 20 {
+        if kmax - kmin > 400 {
             return None;
         }
         for k in kmin..=kmax {

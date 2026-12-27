@@ -2366,7 +2366,7 @@ impl Session {
                 let (lo, hi) = (numeric::approx(&arg(2)).ok_or("Los límites tienen que ser números.")?, numeric::approx(&arg(3)).ok_or("Los límites tienen que ser números.")?);
                 let f = arg(0);
                 let g = |t: f64| numeric::eval_at(&f, &x, t).unwrap_or(f64::NAN);
-                let v = numeric::integrate_numeric(&g, lo, hi).filter(|v| v.is_finite()).ok_or("No he podido calcular la integral (¿no converge?).")?;
+                let v = numeric::integrate_expr(&f, &x, &g, lo, hi).filter(|v| v.is_finite()).ok_or("No he podido calcular la integral (¿no converge?).")?;
                 if name.starts_with("quad") {
                     // Como Maxima: [valor, error estimado, evaluaciones, código]
                     return Ok(Expr::List(vec![Expr::float(v), Expr::float(1e-12 * v.abs().max(1.0)), Expr::int(21), Expr::int(0)]));
@@ -3864,7 +3864,9 @@ impl Session {
             }
             if let Some(lv) = l_num {
                 let fast = numeric::FastExpr::compile(integrand, &[x.as_str()]);
-                let val = numeric::integrate_numeric(
+                let val = numeric::integrate_expr(
+                    integrand,
+                    &x,
                     &|t| match &fast {
                         Some(c) => c.eval(&[t]),
                         None => numeric::eval_at(integrand, &x, t).unwrap_or(f64::NAN),

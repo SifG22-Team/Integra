@@ -73,6 +73,14 @@ zeta(-1)                                           →  −1/12
 
 ## Novedades de la 0.4.0
 
+> **0.4.2** (27-12-2026): arreglos. **Algunas integrales definidas podían dar un resultado falso sin
+> avisar**: con senos, cosenos, valores absolutos, `signum` o `if` en un intervalo de varias vueltas
+> (`integrate(abs(sin(x)), x, 0, 10*pi)` daba 4 y es 20), y cuando la función se va a infinito dentro
+> del intervalo (`integrate(tan(x), x, 0, pi)` daba 0 y diverge). También algunos valores aproximados.
+> Si usaste algo así en la 0.4.1 o antes, repite la cuenta. Además, ya no se cierra el programa con una función que se llama a sí misma
+> sin fin en el modo gráficas ni al guardar una gráfica cortada por el borde de la ventana, y los
+> colores con transparencia no salen más oscuros en los SVG.
+>
 > **0.4.1** (26-12-2026): arreglos. **Las tablas y las sumas con condiciones podían dar un
 > resultado falso sin avisar**: `sum(if mod(k, 2) = 0 then k else -k, k, 1, 4)` daba −10 y es 2.
 > Pasaba en `makelist`, `sum` y `product` cuando el cuerpo llevaba `if` con una igualdad, `gcd`,
@@ -312,7 +320,7 @@ respuesta se comprueba con números, sin fiarse de ninguno de los dos programas.
 
 Para leerlo bien:
 
-- **La 0.4.1 sigue en 119 de 119**, sin ninguna respuesta incorrecta (se repite la prueba en
+- **La 0.4.2 sigue en 119 de 119**, sin ninguna respuesta incorrecta (se repite la prueba en
   cada versión).
 - **El 100 % no salió a la primera.** En la primera pasada (versión 0.1.0) Integra resolvió 113
   de 119, sin ninguna respuesta incorrecta: seis las devolvía sin hacer. La 0.1.1 añade al
@@ -327,9 +335,9 @@ Los 119 problemas, resueltos uno a uno y explicados, están en
 **[Los-119-problemas-de-Integra.pdf](https://github.com/SifG22-Team/Integra/releases/latest/download/Los-119-problemas-de-Integra.pdf)**
 (un PDF hecho con el propio Integra).
 
-Cada versión pasa además **204 tests automáticos** (entre ellos, pruebas de propiedades que
+Cada versión pasa además **213 tests automáticos** (entre ellos, pruebas de propiedades que
 comprueban con números, en expresiones al azar, que simplificar no cambia el valor y que cada
-primitiva se deriva en su función) y **200 comprobaciones de interfaz** que escriben y pulsan
+primitiva se deriva en su función) y **202 comprobaciones de interfaz** que escriben y pulsan
 como una persona.
 
 ## Lo que todavía no hace

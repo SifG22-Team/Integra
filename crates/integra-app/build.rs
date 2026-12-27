@@ -163,4 +163,8 @@ fn main() {
     let path = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("integra.res");
     std::fs::write(&path, res).expect("no se pudo escribir el recurso de icono");
     println!("cargo:rustc-link-arg-bins={}", path.display());
+    // El modo gráficas calcula en el hilo de la ventana, que en Windows tiene 1 MB de pila: una
+    // función que se llama a sí misma lo desbordaba y cerraba el programa. Con 64 MB, como el hilo
+    // de cálculo, sale su aviso (solo se reservan direcciones: no ocupa memoria).
+    println!("cargo:rustc-link-arg-bins=/STACK:{}", 64 << 20);
 }

@@ -375,7 +375,7 @@ fn construct(s: &mut Session, free: &mut Vec<String>, kind: &'static str, args: 
             let (a, b) = (nums[0], nums[1]);
             // Exacta si se puede (en poco tiempo); si no, en decimal.
             let exact = s.eval_limited(&Expr::fun("integrate", vec![f.clone(), Expr::sym("x"), Expr::float(a), Expr::float(b)]), LIMIT).ok().filter(|v| !matches!(v, Expr::Fun(n, _) if n == "integrate"));
-            let value = exact.as_ref().and_then(number).or_else(|| numeric::integrate_numeric(&|x| at(x).unwrap_or(f64::NAN), a, b));
+            let value = exact.as_ref().and_then(number).or_else(|| numeric::integrate_expr(&f, "x", &|x| at(x).unwrap_or(f64::NAN), a, b));
             let note = match value {
                 Some(v) => format!("Integral de {} a {}: {}", short(a), short(b), short(v)),
                 None => "No he podido calcular la integral (¿diverge?)".into(),
@@ -395,7 +395,7 @@ fn construct(s: &mut Session, free: &mut Vec<String>, kind: &'static str, args: 
             }
             let n = n as usize;
             let approx = quadrature(&f, a, b, n, rule).ok_or("La función no se puede calcular en algún punto del intervalo")?;
-            let exact = numeric::integrate_numeric(&|x| at(x).unwrap_or(f64::NAN), a, b);
+            let exact = numeric::integrate_expr(&f, "x", &|x| at(x).unwrap_or(f64::NAN), a, b);
             let note = match exact {
                 Some(e) => format!("{} con n = {n}: {} · integral: {} · error: {}", rule.name(), short(approx), short(e), short((approx - e).abs())),
                 None => format!("{} con n = {n}: {}", rule.name(), short(approx)),

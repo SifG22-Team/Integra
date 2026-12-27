@@ -24,8 +24,10 @@ fn num(v: f32) -> String {
     }
 }
 
+/// El color sin la opacidad, que va aparte (`Color32` lo guarda ya multiplicado por ella).
 fn hex(c: Color32) -> String {
-    format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
+    let [r, g, b, _] = c.to_srgba_unmultiplied();
+    format!("#{r:02x}{g:02x}{b:02x}")
 }
 
 fn alpha(c: Color32) -> f32 {
@@ -261,7 +263,7 @@ fn emit_shape(out: &mut String, shape: &Shape) {
                 }
                 let _ = writeln!(
                     out,
-                    r#"  <polygon points="{},{} {},{} {},{}" {}/>"#,
+                    r#"  <polygon points="{},{} {},{} {},{}" shape-rendering="crispEdges" {}/>"#,
                     num(v0.pos.x),
                     num(v0.pos.y),
                     num(v1.pos.x),
@@ -388,6 +390,16 @@ mod tests {
         assert!(svg.contains(r#"<line x1="0" y1="50" x2="200" y2="50""#));
         assert!(svg.contains(r#"<circle cx="100" cy="50" r="4.5""#));
         assert!(svg.ends_with("</svg>\n"));
+    }
+
+    #[test]
+    fn lo_transparente_no_se_oscurece() {
+        // Color32 guarda el color multiplicado por la opacidad: el SVG lo lleva sin multiplicar.
+        let c = Color32::from_rgba_unmultiplied(0xdf, 0xea, 0xf5, 51);
+        let s = fill_attr(c);
+        let v = |k: usize| i32::from_str_radix(&s[7 + 2 * k..9 + 2 * k], 16).unwrap();
+        assert!((v(0) - 0xdf).abs() < 5 && (v(1) - 0xea).abs() < 5 && (v(2) - 0xf5).abs() < 5, "{s}");
+        assert!(s.contains(r#"fill-opacity="0.2""#), "{s}");
     }
 
     #[test]

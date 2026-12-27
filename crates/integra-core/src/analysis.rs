@@ -1184,7 +1184,7 @@ pub fn area_between(f: &Expr, g: Option<&Expr>, x: &str, a: &Expr, b: &Expr) -> 
         return Err("No he podido calcular el área simbólica ni numéricamente.".into());
     };
     let g_fn = |t: f64| numeric::eval_at(&integrand, x, t).unwrap_or(f64::NAN);
-    numeric::integrate_numeric(&g_fn, va, vb)
+    numeric::integrate_expr(&integrand, x, &g_fn, va, vb)
         .filter(|v| v.is_finite())
         .map(Expr::float)
         .ok_or_else(|| "No he podido calcular el área.".into())
@@ -1212,7 +1212,7 @@ pub fn arc_length(spec: &Expr, t: &str, a: &Expr, b: &Expr) -> Result<Expr, Stri
         return Err("No he podido calcular la longitud de arco.".into());
     };
     let g_fn = |u: f64| numeric::eval_at(&integrand, t, u).unwrap_or(f64::NAN);
-    numeric::integrate_numeric(&g_fn, va, vb)
+    numeric::integrate_expr(&integrand, t, &g_fn, va, vb)
         .filter(|v| v.is_finite())
         .map(Expr::float)
         .ok_or_else(|| "No he podido calcular la longitud de arco.".into())
@@ -1231,7 +1231,7 @@ pub fn volume_rev(f: &Expr, x: &str, a: &Expr, b: &Expr) -> Result<Expr, String>
         return Err("No he podido calcular el volumen.".into());
     };
     let g_fn = |u: f64| numeric::eval_at(&integrand, x, u).unwrap_or(f64::NAN);
-    numeric::integrate_numeric(&g_fn, va, vb)
+    numeric::integrate_expr(&integrand, x, &g_fn, va, vb)
         .filter(|v| v.is_finite())
         .map(Expr::float)
         .ok_or_else(|| "No he podido calcular el volumen.".into())
@@ -2057,7 +2057,7 @@ pub fn line_integral(f_or_field: &Expr, vars: &[String], curve: &[Expr], t: &str
         return Err("No he podido calcular la integral de línea.".into());
     };
     let g = |u: f64| numeric::eval_at(&integrand, t, u).unwrap_or(f64::NAN);
-    numeric::integrate_numeric(&g, va, vb)
+    numeric::integrate_expr(&integrand, t, &g, va, vb)
         .filter(|v| v.is_finite())
         .map(Expr::float)
         .ok_or_else(|| "No he podido calcular la integral de línea.".into())

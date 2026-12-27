@@ -352,6 +352,13 @@ struct PlotShot;
 /// Marca de las capturas de los primeros fotogramas (`INTEGRA_ARRANQUE=carpeta`): cuál es.
 struct StartShot(u64);
 
+/// La parte de `rect` (en puntos) que cae dentro de una captura de `size` píxeles; `None` si no se ve
+/// nada. Recortar por fuera de la captura cerraba el programa.
+fn visible_part(rect: Rect, size: [usize; 2], ppp: f32) -> Option<Rect> {
+    let r = rect.intersect(Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size[0] as f32, size[1] as f32) / ppp));
+    (r.width() * ppp >= 1.0 && r.height() * ppp >= 1.0).then_some(r)
+}
+
 fn is_plot_shot(u: &egui::UserData) -> bool {
     u.data.as_ref().is_some_and(|d| d.downcast_ref::<PlotShot>().is_some())
 }
@@ -415,6 +422,8 @@ pub struct App {
     goto_later: Option<usize>,
     /// Gráfica que se va a guardar como PNG: zona, archivo y si ya se ha pedido la captura.
     pub plot_shot: Option<(Rect, PathBuf, bool)>,
+    /// Donde se ve el cuaderno: lo que cae fuera no es de la gráfica (la barra de abajo).
+    plot_clip: Rect,
     pdf_cli: Option<PathBuf>,
     /// Carpeta de las copias de recuperación (en las autopruebas, la del informe).
     pub recovery_dir: Option<PathBuf>,
@@ -538,6 +547,7 @@ impl App {
             open_later: opts.open.clone(),
             goto_later: opts.goto,
             plot_shot: None,
+            plot_clip: Rect::EVERYTHING,
             pdf_cli: opts.pdf.clone(),
             recovery_dir: if testing { None } else { chosen_recovery.or_else(recovery_dir) },
             recovery_file: None,
@@ -4330,6 +4340,7 @@ impl App {
                                         }
                                     });
                                     self.marks.push(("grafica", r.rect));
+                                    self.plot_clip = ui.clip_rect();
                                 }
                                 value => {
                                     let b = layout::layout(value);
@@ -4848,14 +4859,20 @@ impl App {
         ctx.request_repaint();
         if let Some(image) = image {
             let ppp = ctx.pixels_per_point();
-            let part = image.region(&rect, Some(ppp));
+            self.plot_shot = None;
+            let zone = if self.graph_mode { rect } else { rect.intersect(self.plot_clip) };
+            let Some(seen) = visible_part(zone, image.size, ppp) else {
+                self.status = "No se ha guardado: la gráfica no se ve en la ventana.".into();
+                return;
+            };
+            let part = image.region(&seen, Some(ppp));
             let [w, h] = part.size;
             let bytes: Vec<u8> = part.pixels.iter().flat_map(|c| c.to_array()).collect();
             self.status = match image::save_buffer(&path, &bytes, w as u32, h as u32, image::ColorType::Rgba8) {
+                Ok(()) if seen != rect => format!("Gráfica guardada en {} (solo la parte que se ve en la ventana)", path.display()),
                 Ok(()) => format!("Gráfica guardada en {}", path.display()),
                 Err(e) => format!("No se pudo guardar la imagen: {e}"),
             };
-            self.plot_shot = None;
         }
     }
 
@@ -5145,6 +5162,31 @@ fn fold_arrow(painter: &egui::Painter, c: egui::Pos2, s: f32, folded: bool, colo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn una_grafica_cortada_se_guarda_sin_salirse() {
+        let (size, ppp) = ([300, 200], 1.25);
+        let image = egui::ColorImage::new(size, egui::Color32::RED);
+        let at = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(egui::pos2(x, y), egui::vec2(w, h));
+        let cut = |r: Rect| visible_part(r, size, ppp).map(|r| image.region(&r, Some(ppp)).size);
+        // La ventana mide 240 × 160 puntos.
+        assert_eq!(visible_part(at(8.0, 8.0, 80.0, 40.0), size, ppp), Some(at(8.0, 8.0, 80.0, 40.0)));
+        assert_eq!(cut(at(8.0, 8.0, 80.0, 40.0)), Some([100, 50]));
+        assert_eq!(cut(at(0.0, 120.0, 80.0, 400.0)), Some([100, 50]));
+        assert_eq!(cut(at(-40.0, -80.0, 80.0, 120.0)), Some([50, 50]));
+        assert_eq!(cut(at(-10.0, -10.0, 900.0, 900.0)), Some(size));
+        for r in [at(0.0, 160.0, 80.0, 40.0), at(0.0, 500.0, 80.0, 40.0), at(-90.0, 0.0, 80.0, 40.0)] {
+            assert_eq!(cut(r), None);
+        }
+        // En los bordes, con cualquier escala.
+        for k in 1..400 {
+            let ppp = 0.5 + k as f32 / 137.0;
+            if let Some(r) = visible_part(at(k as f32 * 0.37, k as f32 * 0.21, 500.0, 500.0), size, ppp) {
+                let [w, h] = image.region(&r, Some(ppp)).size;
+                assert!(w <= size[0] && h <= size[1]);
+            }
+        }
+    }
 
     /// Los ajustes de versiones anteriores («dark») se leen como tema, y el tema nuevo
     /// se guarda y se vuelve a leer.

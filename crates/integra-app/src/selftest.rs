@@ -322,6 +322,19 @@ impl Script {
                     let p = report_dir(a).join("prueba_grafica3d.png");
                     image::image_dimensions(&p).is_ok_and(|(w, h)| w > 200 && h > 150)
                 }),
+                Call(|a| {
+                    // Como si la mitad de la gráfica quedara por debajo de la ventana.
+                    let p = report_dir(a).join("prueba_grafica_cortada.png");
+                    let _ = std::fs::remove_file(&p);
+                    if let Some((_, r)) = a.marks.iter().find(|(n, _)| *n == "grafica") {
+                        a.plot_shot = Some((r.translate(egui::vec2(0.0, a.probe.screen.height() - r.center().y)), p, false));
+                    }
+                }),
+                Wait(6),
+                Check("una gráfica cortada por el borde se guarda sin cerrar el programa, y lo dice", |a| {
+                    let p = report_dir(a).join("prueba_grafica_cortada.png");
+                    image::image_dimensions(&p).is_ok_and(|(w, h)| w > 200 && h > 50) && a.status.contains("solo la parte que se ve")
+                }),
                 Focus(1),
                 Wait(2),
                 Type("f(x) := if x < 0 then -x^2 else x^2 + 1$\nwxplot2d([f(x)], [x, -1, 1])$"),
@@ -1136,6 +1149,14 @@ impl Script {
                 Check("un deslizador movido se guarda y al abrir sigue donde estaba (aunque la línea diga a = 3)", |a| a.copied.as_deref() == Some("igual") && a.graphs.params.iter().any(|p| p.name == "a" && p.value == 2.0)),
                 Wait(3),
                 Check("y en el modo gráficas no vuelve al valor de partida", |a| a.graph_mode && a.graphs.params.iter().any(|p| p.name == "a" && p.value == 2.0)),
+                Call(|a| {
+                    a.graphs = crate::explorer::Explorer::new();
+                    for t in ["f(x) = f(x - 1) + 1", "g(x) := g(x + 1)*g(x - 1)", "f(x)", "x^2"] {
+                        a.graphs.add_line(t);
+                    }
+                }),
+                Wait(4),
+                Check("una función que se llama a sí misma sin fin da un aviso y no cierra el programa", |a| a.graphs.errors() >= 1 && a.graphs.errors() < 4),
                 Call(|a| {
                     a.graphs = crate::explorer::Explorer::new();
                     a.copied = None;
